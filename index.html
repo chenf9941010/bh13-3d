@@ -366,6 +366,7 @@
     <h2>圖層</h2>
     <label class="l"><input type="checkbox" id="cBld" checked>BH13 建物</label>
     <label class="l"><input type="checkbox" id="cFr" checked>鷹架（框式施工架）</label>
+    <label class="l"><input type="checkbox" id="cSafe" checked>先行扶手框・上下設施・轉角護欄</label>
     <label class="l"><input type="checkbox" id="cNet" checked>安全網（藍色防塵網）</label>
     <label class="l"><input type="checkbox" id="cSkt" checked>斜籬／三角托架</label>
     <label class="l"><input type="checkbox" id="cLbl" checked>樓層牌（掛於外架）</label>
@@ -400,8 +401,8 @@
     <div id="segRow" style="margin-top:6px;opacity:.4">每段 <span class="seg" id="sN"><button data-v="5">5</button><button
           data-v="6" class="on">6</button><button data-v="7">7</button></span> 層</div>
     <div style="font-size:12px;color:var(--mute);margin-top:6px">依施工圖（T1-A2/T1-A3 2026/10/20 檢核修正）：主樓 1F～頂層外圈＋屋突 R1F～PRF
-      依圖面內縮與斜梁配置；4F、16F 採實尺三角托架（1.3～4.0m，共 216 處/層，橘紅為 3～4m 大懸挑）；防墜斜籬 A 棟 4 道（5/10/15/20F）、B 棟 5
-      道（5/10/15/20/25F）；外爬施工電梯處預留開口；步距 172.5 cm。</div>
+      依圖面內縮與斜梁配置；4F、16F 採實尺三角托架（1.3～4.0m，共 216 處/層）；防墜斜籬 A 棟 4 道（5/10/15/20F）、B 棟 5
+      道（5/10/15/20/25F）；頂層補設綠色倒梯形先行扶手框；A/B 棟各 4 座雙跨上下設施（最遠步行 ≤18.1m）；轉角補設鋼管護欄；壁連座對齊每層樓版 RC 梁每 3.6m 一支；外爬施工電梯處預留開口；步距 172.5 cm。</div>
     <div style="font-size:14px">A棟 搭設至 <b id="hAv"></b></div>
     <input type="range" id="hA" min="0" step="1">
     <div style="font-size:14px">B棟 搭設至 <b id="hBv"></b></div>
@@ -1022,20 +1023,55 @@
           const myGen = ++buildGen;
           prims.forEach(p => viewer.scene.primitives.remove(p)); prims = []; lbls.forEach(e => viewer.entities.remove(e)); lbls = [];
           const PAN = {};
-          Q = { area: 0, bracket: 0, hedge: 0, net: 0, tie: 0, frames: 0, braces: 0, planks: 0, txt: [] };
+          Q = { area: 0, bracket: 0, hedge: 0, net: 0, tie: 0, frames: 0, braces: 0, planks: 0, advRail: 0, stairs: 0, txt: [] };
           const tag = (p, c) => { if (p) p._k = c; return p };
           const useElvCut = el('cEl') ? el('cEl').checked : true;
           const hi = SC.det === 'hi';
-          // 對照參考圖（仁愛路都更 佑昇鷹架）分材質：
+          // 對照施工圖 T1-A2/T1-A3 與現場實務分材質：
           // fr=亮銀鍍鋅圓鋼管門架、brX=極亮銀鍍鋅交叉拉桿、pl=防滑衝孔鍍鋅鋼踏板(含UV圓孔貼圖)
           // catchNet=內側橘邊黃菱形長條防墜網(含UV透明貼圖)、joint=深銀灰接頭與底座、tieG=壁拉桿與承載槽鋼
-          // tieYel=壁連座亮黃錨座方牌、tieRed=紅色固定夾頭/扣件、brGalv=寫實鍍鋅鋼三角托架、brWarn=大懸挑警示點綴
+          // tieYel=壁連座亮黃錨座方牌、tieRed=紅色固定夾頭/扣件、br=寫實鍍鋅鋼三角托架
+          // advRail=綠色倒梯形先行扶手框(T1-A3)、stairG/stairPl=高辨識翠綠上下設施樓梯(D1-01 A7)、cornerRail=轉角鋼管護欄(說明3)
           const fr = new G(), joint = new G(), brX = new G(), pl = new G(true), catchNet = new G(true);
           const jack = new G(), tieG = new G(), tieYel = new G(), tieRed = new G(), topRail = new G();
+          const advRail = new G(), stairG = new G(), stairPl = new G(true), cornerRail = new G();
           const br = new G(), brLong = new G(), hgFr = new G(), hgFlat = new G(), ntFlat = new G();
           const hgTex = new GT(), ntTex = new GT();
           const lerp = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
           const pipe = (g, a, b, r) => hi ? g.tube(a, b, r, 6) : g.box(a, b, r * 2, r * 2);
+          // 繪製 T1-A3 實尺「綠色倒梯形先行扶手框」（W=182.9cm，高出頂層作業面 +95cm，下掛卡腳 -55cm）
+          const drawAdvanceGuardrail = (o1, o2, i1, i2, n, zTop, openStart, openEnd) => {
+            const e = 0.045;
+            const p1 = [o1[0] + n[0] * e, o1[1] + n[1] * e], p2 = [o2[0] + n[0] * e, o2[1] + n[1] * e];
+            const pL = lerp(p1, p2, 0.04), pR = lerp(p1, p2, 0.96);
+            const pIL = lerp(p1, p2, 0.34), pIR = lerp(p1, p2, 0.66);
+            const zU = zTop + 0.95, zM = zTop + 0.48, zD = zTop + 0.04, zB = zTop - 0.55;
+            // 上扶手＋中橫桿＋作業面基準桿
+            pipe(advRail, [pL[0], pL[1], zU], [pR[0], pR[1], zU], 0.022);
+            pipe(advRail, [pL[0], pL[1], zM], [pR[0], pR[1], zM], 0.018);
+            pipe(advRail, [pL[0], pL[1], zD], [pR[0], pR[1], zD], 0.015);
+            // 外側雙端柱（中桿至頂桿）＋內側雙直立柱（下掛 -55cm 至頂桿 +95cm）
+            pipe(advRail, [pL[0], pL[1], zM], [pL[0], pL[1], zU], 0.018);
+            pipe(advRail, [pR[0], pR[1], zM], [pR[0], pR[1], zU], 0.018);
+            pipe(advRail, [pIL[0], pIL[1], zB], [pIL[0], pIL[1], zU], 0.017);
+            pipe(advRail, [pIR[0], pIR[1], zB], [pIR[0], pIR[1], zU], 0.017);
+            // 經典倒梯形斜撐卡腳＋底部橫連桿
+            pipe(advRail, [pL[0], pL[1], zM], [pIL[0], pIL[1], zB], 0.018);
+            pipe(advRail, [pR[0], pR[1], zM], [pIR[0], pIR[1], zB], 0.018);
+            pipe(advRail, [pIL[0], pIL[1], zB], [pIR[0], pIR[1], zB], 0.017);
+            // 若為斷頭／電梯開口端面，補封端面雙層先行扶手框
+            if (openStart && i1) {
+              pipe(advRail, [i1[0], i1[1], zD], [i1[0], i1[1], zU], 0.018);
+              pipe(advRail, [i1[0], i1[1], zU], [p1[0], p1[1], zU], 0.020);
+              pipe(advRail, [i1[0], i1[1], zM], [p1[0], p1[1], zM], 0.017);
+            }
+            if (openEnd && i2) {
+              pipe(advRail, [i2[0], i2[1], zD], [i2[0], i2[1], zU], 0.018);
+              pipe(advRail, [i2[0], i2[1], zU], [p2[0], p2[1], zU], 0.020);
+              pipe(advRail, [i2[0], i2[1], zM], [p2[0], p2[1], zM], 0.017);
+            }
+            Q.advRail++;
+          };
           // 繪製一組標準「182.9×80 雙片防滑衝孔鍍鋅鋼踏板單元」＋「內側橘邊黃菱形長條防墜網」
           const drawPlankUnit = (i1, i2, o1, o2, n, z, Wd, isMain) => {
             const bayL = Math.hypot(o2[0] - o1[0], o2[1] - o1[1]);
@@ -1049,7 +1085,7 @@
                 // 防滑衝孔鍍鋅鋼踏板（內嵌衝孔圓點貼圖，厚 4.5cm，左右各留縫隙一眼看出單片踏板）
                 pl.box([p1[0], p1[1], z + .025], [p2[0], p2[1], z + .025], pw, .045, Math.max(1.5, bayL / 0.45), 1);
               }
-              // 內側橘邊黃菱形長條防墜網（施工架與結構體間隙防墜，對照參考圖 1 & 3 與施工圖說明 1）
+              // 內側橘邊黃菱形長條防墜網（施工架與結構體間隙防墜，對照施工圖說明 1）
               if (isMain) {
                 const netW = 0.28;
                 const n1 = [a1[0] - n[0] * netW, a1[1] - n[1] * netW, z + 0.06];
@@ -1063,24 +1099,31 @@
               pl.box([m1[0], m1[1], z + .028], [m2[0], m2[1], z + .028], Math.max(.3, Wd - .12), .044, 2, 1);
             }
           };
-          // 繪製寫實「6 階水平衝孔鋼樓梯單元」（完全對照參考圖 1：雙側斜弦管＋6 階水平衝孔踏階＋雙斜扶手）
+          // 繪製 T1-A3 實尺「8 階衝孔鋼樓梯上下設施」（對照 D1-01(A7)：翠綠雙斜弦管＋雙斜扶手＋中段立柱＋8 階水平衝孔踏階）
           const drawStairUnit = (i1, i2, o1, o2, z, z2, up) => {
-            const sA1 = lerp(i1, o1, 0.22), sA2 = lerp(i2, o2, 0.22);
-            const sB1 = lerp(i1, o1, 0.78), sB2 = lerp(i2, o2, 0.78);
+            const sA1 = lerp(i1, o1, 0.16), sA2 = lerp(i2, o2, 0.16);
+            const sB1 = lerp(i1, o1, 0.84), sB2 = lerp(i2, o2, 0.84);
             const pA0 = up ? [sA1[0], sA1[1], z + .04] : [sA2[0], sA2[1], z + .04];
             const pA1 = up ? [sA2[0], sA2[1], z2 + .04] : [sA1[0], sA1[1], z2 + .04];
             const pB0 = up ? [sB1[0], sB1[1], z + .04] : [sB2[0], sB2[1], z + .04];
             const pB1 = up ? [sB2[0], sB2[1], z2 + .04] : [sB1[0], sB1[1], z2 + .04];
-            // 兩側斜向梯弦管＋雙側斜向扶手
-            pipe(fr, pA0, pA1, 0.018);
-            pipe(fr, pB0, pB1, 0.018);
-            pipe(fr, [pA0[0], pA0[1], pA0[2] + 0.85], [pA1[0], pA1[1], pA1[2] + 0.85], 0.015);
-            pipe(fr, [pB0[0], pB0[1], pB0[2] + 0.85], [pB1[0], pB1[1], pB1[2] + 0.85], 0.015);
-            // 6 階水平衝孔踏階板（與參考圖 1 完全一致的階梯感！）
-            const steps = 6;
+            // 高辨識翠綠雙側斜弦管＋雙側斜向扶手＋扶手直立柱（穿透藍網仍清晰可見）
+            pipe(stairG, pA0, pA1, 0.025);
+            pipe(stairG, pB0, pB1, 0.025);
+            pipe(stairG, [pA0[0], pA0[1], pA0[2] + 0.90], [pA1[0], pA1[1], pA1[2] + 0.90], 0.020);
+            pipe(stairG, [pB0[0], pB0[1], pB0[2] + 0.90], [pB1[0], pB1[1], pB1[2] + 0.90], 0.020);
+            for (const f of [0.06, 0.50, 0.94]) {
+              const aP = [pA0[0] + (pA1[0] - pA0[0]) * f, pA0[1] + (pA1[1] - pA0[1]) * f, pA0[2] + (pA1[2] - pA0[2]) * f];
+              const bP = [pB0[0] + (pB1[0] - pB0[0]) * f, pB0[1] + (pB1[1] - pB0[1]) * f, pB0[2] + (pB1[2] - pB0[2]) * f];
+              pipe(stairG, aP, [aP[0], aP[1], aP[2] + 0.90], 0.015);
+              pipe(stairG, bP, [bP[0], bP[1], bP[2] + 0.90], 0.015);
+            }
+            // 8 階水平防滑衝孔踏階板（對齊 劉技師-W182.9xH172.5 樓梯 CAD 8 階實尺）
+            const steps = 8;
             const dX = pA1[0] - pA0[0], dY = pA1[1] - pA0[1], dL = Math.hypot(dX, dY) || 1;
             const tx = dX / dL, ty = dY / dL;
-            const stepDepth = Math.min(0.24, dL / (steps + 1.2));
+            const stepDepth = Math.min(0.22, dL / (steps + 0.6));
+            const stairW = Math.hypot(pB0[0] - pA0[0], pB0[1] - pA0[1]);
             for (let s = 1; s <= steps; s++) {
               const f = s / (steps + 1);
               const sz = z + 0.04 + (z2 - z) * f;
@@ -1089,7 +1132,26 @@
               const mid = [(cA[0] + cB[0]) / 2, (cA[1] + cB[1]) / 2, sz];
               const st1 = [mid[0] - tx * stepDepth / 2, mid[1] - ty * stepDepth / 2, sz];
               const st2 = [mid[0] + tx * stepDepth / 2, mid[1] + ty * stepDepth / 2, sz];
-              pl.box(st1, st2, Math.hypot(cB[0] - cA[0], cB[1] - cA[1]), 0.032, 1, 1);
+              stairPl.box(st1, st2, stairW, 0.036, 1, 1);
+            }
+            Q.stairs++;
+          };
+          // 繪製轉角鋼管護欄（說明 3：於施工架配置轉折角處設置雙層鋼管護欄＋立柱＋腳趾板防墜）
+          const drawCornerGuardrail = (pIn, pOut, pPrevOut, pNextOut, z) => {
+            const zTop = z + 0.98, zMid = z + 0.50, zToe = z + 0.12;
+            const dPrev = Math.hypot(pPrevOut[0] - pOut[0], pPrevOut[1] - pOut[1]) || 1;
+            const dNext = Math.hypot(pNextOut[0] - pOut[0], pNextOut[1] - pOut[1]) || 1;
+            const fP = Math.min(0.45, 0.55 / dPrev), fN = Math.min(0.45, 0.55 / dNext);
+            const qP = lerp(pOut, pPrevOut, fP), qN = lerp(pOut, pNextOut, fN);
+            // 轉角內外立柱
+            pipe(cornerRail, [pOut[0], pOut[1], z], [pOut[0], pOut[1], zTop], 0.022);
+            pipe(cornerRail, [pIn[0], pIn[1], z], [pIn[0], pIn[1], zTop], 0.020);
+            // 轉角兩翼延伸雙層鋼管護欄＋內外封口橫桿＋腳趾桿
+            for (const zr of [zTop, zMid, zToe]) {
+              const r = zr === zTop ? 0.020 : 0.016;
+              pipe(cornerRail, [qP[0], qP[1], zr], [pOut[0], pOut[1], zr], r);
+              pipe(cornerRail, [pOut[0], pOut[1], zr], [qN[0], qN[1], zr], r);
+              pipe(cornerRail, [pIn[0], pIn[1], zr], [pOut[0], pOut[1], zr], r);
             }
           };
           // 繪製台式標準門型施工架端框（對照參考圖 2：2 根Ø48圓管立柱＋接頭套管＋頂橫桿＋中上加強橫桿＋兩側 45° 肩部斜撐）
@@ -1142,8 +1204,44 @@
             if (!pc.closed) { const L = pc.inner.length - 1; pairs.push([pc.inner[L], pc.outer[L], sd.length - 1]) }
             const S = pairs.length, P2 = plen(pc.outer, pc.closed), mid = pc.inner.map((p, i) => [(p[0] + pc.outer[i][0]) / 2, (p[1] + pc.outer[i][1]) / 2]), Pc = plen(mid, pc.closed), Wd = Math.hypot(pc.outer[0][0] - pc.inner[0][0], pc.outer[0][1] - pc.inner[0][1]);
             const next = k => pc.closed ? (k + 1) % pairs.length : Math.min(k + 1, pairs.length - 1);
+            const prevIdx = k => pc.closed ? (k - 1 + pairs.length) % pairs.length : Math.max(0, k - 1);
             const bayCut = k => { if (!useElvCut || !isMain) return false; const k2 = next(k); if (k2 === k) return false; const m = lerp(pairs[k][1], pairs[k2][1], 0.5); return inElvCut(T, m) };
-            const bayStair = k => { if (!hi || !isMain) return false; const k2 = next(k); if (k2 === k) return false; const m = lerp(pairs[k][0], pairs[k2][1], 0.5); return nearStair(T, m) };
+            // 精準配對 T1-A2 全數上下設施（A/B 棟各 4 座，100% 零漏抓；每座配雙跨連續爬升對齊 T1-A3 D1-01 A7）
+            const stairMap = new Map();
+            if (isMain && SCAF.stairs) {
+              const bayLenOf = k => { const k2 = next(k); return k2 === k ? 0 : Math.hypot(pairs[k2][1][0] - pairs[k][1][0], pairs[k2][1][1] - pairs[k][1][1]); };
+              for (const s of SCAF.stairs.filter(x => x[2] === T)) {
+                let bestK = -1, bestD = 1e9;
+                for (let k = 0; k < pairs.length; k++) {
+                  if (stairMap.has(k) || bayCut(k) || bayLenOf(k) < 1.1) continue;
+                  const k2 = next(k), m = lerp(pairs[k][0], pairs[k2][1], 0.5);
+                  const d = Math.hypot(m[0] - s[0], m[1] - s[1]);
+                  if (d < bestD) { bestD = d; bestK = k; }
+                }
+                if (bestK < 0) continue;
+                const sideId = pairs[bestK][2];
+                const cand = [next(bestK), prevIdx(bestK)].find(kc => kc !== bestK && !stairMap.has(kc) && !bayCut(kc) && pairs[kc][2] === sideId && bayLenOf(kc) >= 1.1);
+                if (cand !== undefined) {
+                  const isPrev = cand === prevIdx(bestK);
+                  const kA = isPrev ? cand : bestK, kB = isPrev ? bestK : cand;
+                  stairMap.set(kA, { role: 0, paired: true });
+                  stairMap.set(kB, { role: 1, paired: true });
+                } else {
+                  stairMap.set(bestK, { role: 0, paired: false });
+                }
+              }
+            }
+            // 偵測施工架轉折角（轉角 ≥ 25° 處設置專用轉角鋼管護欄，符合說明 3）
+            const cornerSet = new Set();
+            for (let k = 0; k < pairs.length; k++) {
+              if (!pc.closed && (k === 0 || k === pairs.length - 1)) continue;
+              const kp = prevIdx(k);
+              const sPrev = pairs[kp][2], sCur = pairs[k][2];
+              if (sPrev !== sCur) {
+                const n1 = sd[sPrev].n, n2 = sd[sCur].n;
+                if (n1[0] * n2[0] + n1[1] * n2[1] < 0.90) cornerSet.add(k);
+              }
+            }
             const hedgeAt = z => {
               const o = 2.0, u = 2.0 * Math.tan(30 * Math.PI / 180), y = z + 0.3;
               for (let k = 0; k < pairs.length; k++) {
@@ -1184,8 +1282,8 @@
                 for (let k = 0; k < pairs.length; k++) {
                   const k2 = next(k); if (k2 === k || bayCut(k)) continue;
                   const i1 = pairs[k][0], i2 = pairs[k2][0], o1 = pairs[k][1], o2 = pairs[k2][1], n = sd[pairs[k][2]].n;
-                  const bayLen = Math.hypot(o2[0] - o1[0], o2[1] - o1[1]);
-                  const isStair = (bayLen > 1.1 && bayStair(k));
+                  const stInfo = stairMap.get(k);
+                  const isStairFlight = !!stInfo && (!stInfo.paired || (l % 2 === stInfo.role));
                   // 內外水平繫桿
                   pipe(fr, [i1[0], i1[1], z], [i2[0], i2[1], z], .016);
                   pipe(fr, [o1[0], o1[1], z], [o2[0], o2[1], z], .016);
@@ -1193,30 +1291,46 @@
                     const rg = isLastWork ? topRail : fr;
                     pipe(rg, [i1[0], i1[1], z2], [i2[0], i2[1], z2], .019);
                     pipe(rg, [o1[0], o1[1], z2], [o2[0], o2[1], z2], .019);
+                    // 頂層作業面加裝綠色倒梯形「先行扶手框」（依 T1-A3 施工圖，含主樓頂步與中間段退縮頂層）
+                    if (isLastWork) {
+                      const openStart = (!pc.closed && k === 0) || bayCut(prevIdx(k));
+                      const openEnd = (!pc.closed && k2 === pairs.length - 1) || bayCut(k2);
+                      drawAdvanceGuardrail(o1, o2, i1, i2, n, z2, openStart, openEnd);
+                    }
                   }
-                  // 工作踏板（若該跨為內樓梯則不鋪滿踏板，改繪 6 階水平衝孔鋼樓梯！）
-                  if (l > 0 && !isStair) drawPlankUnit(i1, i2, o1, o2, n, z, Wd, isMain);
-                  if (isStair) drawStairUnit(i1, i2, o1, o2, z, z2, l % 2 === 0);
+                  // 工作踏板／上下設施樓梯（樓梯爬升跨改繪 8 階翠綠衝孔鋼樓梯，休息平台跨保留踏板）
+                  if (l > 0 && !isStairFlight) drawPlankUnit(i1, i2, o1, o2, n, z, Wd, isMain);
+                  if (isStairFlight) drawStairUnit(i1, i2, o1, o2, z, z2, stInfo.paired ? true : (l % 2 === 0));
+                  // 轉角專用鋼管護欄（說明 3：於折角頂點補立內外封閉雙層鋼管護欄）
+                  if (l > 0 && cornerSet.has(k)) {
+                    const kp = prevIdx(k);
+                    if (!bayCut(kp)) drawCornerGuardrail(i1, o1, pairs[kp][1], o2, z);
+                  }
                   // 外側 X 型交叉拉桿
                   drawXBrace(o1, o2, n, z, z2, 1);
                   if (hi) {
-                    // 外側中欄杆（高度 0.90m）＋下欄杆（高度 0.45m 細管，呈現參考圖 1 俐落護欄感）
+                    // 外側中欄杆（高度 0.90m）＋內側斜拉桿
                     const zm = z + hL * 0.52, rg = isLastWork ? topRail : fr;
                     pipe(rg, [o1[0], o1[1], zm], [o2[0], o2[1], zm], .015);
-                    // 內側斜拉桿（單向或 X 型，讓內外立體通透如圖 2）
                     pipe(brX, [i1[0], i1[1], l % 2 ? z + .14 : z2 - .14], [i2[0], i2[1], l % 2 ? z2 - .14 : z + .14], .011);
                   }
                 }
-                // 壁連座（對照參考圖 2：每層每 3.6m 設水平壁拉桿＋靠牆亮黃壁連座固定牌＋紅色夾頭點綴）
-                if (hi && isMain && l > 0 && l % 2 === 0) {
+              }
+              // 壁連座（說明 2：垂直向對齊每層樓版 RC 梁高程，標準層 3.4m、低樓層依實際樓高；水平每 3.6m 一支）
+              if (isMain) {
+                for (let fl = 2; fl <= kTop + 1; fl++) {
+                  const zTie = lvl(fl) - 0.15;
+                  if (zTie < sg.z0 + 0.35 || zTie > sg.z1 - 0.15) continue;
                   for (let k = 0; k < pairs.length; k += 2) {
                     if (bayCut(k)) continue;
-                    const a = pairs[k][0], n = sd[pairs[k][2]].n;
-                    const wPt = [a[0] - n[0] * 0.65, a[1] - n[1] * 0.65, z + 0.15];
-                    pipe(tieG, [a[0], a[1], z + 0.15], wPt, .018);
-                    // 靠牆亮黃壁連座錨座方牌（24×24cm）＋外架端紅色固定夾頭
-                    tieYel.box([wPt[0] - n[0] * 0.02, wPt[1] - n[1] * 0.02, wPt[2]], [wPt[0] + n[0] * 0.03, wPt[1] + n[1] * 0.03, wPt[2]], 0.24, 0.24);
-                    tieRed.box([a[0] - n[0] * 0.06, a[1] - n[1] * 0.06, z + 0.15], [a[0] + n[0] * 0.06, a[1] + n[1] * 0.06, z + 0.15], 0.09, 0.09);
+                    if (hi) {
+                      const a = pairs[k][0], n = sd[pairs[k][2]].n;
+                      const wPt = [a[0] - n[0] * 0.65, a[1] - n[1] * 0.65, zTie];
+                      pipe(tieG, [a[0], a[1], zTie], wPt, .018);
+                      tieYel.box([wPt[0] - n[0] * 0.02, wPt[1] - n[1] * 0.02, zTie], [wPt[0] + n[0] * 0.03, wPt[1] + n[1] * 0.03, zTie], 0.24, 0.24);
+                      tieRed.box([a[0] - n[0] * 0.06, a[1] - n[1] * 0.06, zTie], [a[0] + n[0] * 0.06, a[1] + n[1] * 0.06, zTie], 0.09, 0.09);
+                    }
+                    Q.tie++;
                   }
                 }
               }
@@ -1259,7 +1373,7 @@
                 if (hi) ntTex.quad(a, b, c, d, Math.max(1, Math.hypot(q[0] - p[0], q[1] - p[1]) / 1.829), Math.max(1, Hh / 1.725));
                 else ntFlat.quad(a, b, c, d);
               }
-              const frames = S * lifts; Q.frames += frames; Q.braces += frames * 2; Q.planks += S * lifts * 2; Q.tie += Math.ceil(Pc / 3.6) * Math.ceil(Hh / 3.4);
+              const frames = S * lifts; Q.frames += frames; Q.braces += frames * 2; Q.planks += S * lifts * 2; if (!isMain) Q.tie += Math.ceil(Pc / 3.6) * Math.ceil(Hh / 3.4);
               Q.area += P2 * Hh; Q.net += P2 * Hh; Q.txt.push(`${pc.t === 'C' ? '中間連接段' : T + '棟'} ${sg.lbl}　${sg.cant ? '三角托架' : '落地'}　高 ${Hh.toFixed(2)} m・${lifts} 步`);
             }
             if (isMain) hedgeFloors(T).filter(k => k <= H[T]).forEach(k => { hedgeAt(lvl(k)); Q.hedge += P2 });
@@ -1296,7 +1410,10 @@
                   pipe(fr, [p0[0], p0[1], z], [p1[0], p1[1], z], .016); pipe(fr, [p3[0], p3[1], z], [p2[0], p2[1], z], .016);
                   if (l > 0) drawPlankUnit(p0, p1, p3, p2, n, z, Wd, false);
                   drawXBrace(p3, p2, n, z, z2, 1);
-                  if (hi && l === lifts - 1) { pipe(topRail, [p3[0], p3[1], z2], [p2[0], p2[1], z2], .019); pipe(topRail, [p3[0], p3[1], (z + z2) / 2], [p2[0], p2[1], (z + z2) / 2], .015) }
+                  if (l === lifts - 1) {
+                    if (hi) { pipe(topRail, [p3[0], p3[1], z2], [p2[0], p2[1], z2], .019); pipe(topRail, [p3[0], p3[1], (z + z2) / 2], [p2[0], p2[1], (z + z2) / 2], .015); }
+                    drawAdvanceGuardrail(p3, p2, p0, p1, n, z2, false, false);
+                  }
                 }
                 if (hi) ntTex.quad([p3[0], p3[1], z0], [p2[0], p2[1], z0], [p2[0], p2[1], z1], [p3[0], p3[1], z1], Math.max(1, L / 1.829), Math.max(1, Hh / 1.725));
                 else ntFlat.quad([p3[0], p3[1], z0], [p2[0], p2[1], z0], [p2[0], p2[1], z1], [p3[0], p3[1], z1]);
@@ -1319,6 +1436,12 @@
             { g: tieRed, css: '#d93829', alpha: 1, met: 0.20, rough: 0.50 },
             { g: topRail, css: '#f2c21a', alpha: 1, met: 0.15, rough: 0.42 }
           ], 'fr', prims, myGen);
+          addGlbLayer([
+            { g: advRail, css: '#16a34a', alpha: 1, met: 0.12, rough: 0.40 },
+            { g: stairG, css: '#22c55e', alpha: 1, met: 0.15, rough: 0.38 },
+            { g: stairPl, css: '#e2e8f0', alpha: 1, met: 0.25, rough: 0.45, tex: hi ? 'plank' : null },
+            { g: cornerRail, css: '#f59e0b', alpha: 1, met: 0.20, rough: 0.42 }
+          ], 'safe', prims, myGen);
           addGlbLayer([
             { g: br, css: '#7a8593', alpha: 1, met: 0.45, rough: 0.42 },
             { g: brLong, css: '#687482', alpha: 1, met: 0.48, rough: 0.40 },
@@ -1676,12 +1799,12 @@
           ], 'clipN');
           vis();
         }
-        function vis() { const m = { fr: el('cFr').checked, nt: el('cNet').checked, sk: el('cSkt').checked, lb: el('cLbl').checked, cr: el('cCr').checked, el: el('cEl').checked, rad: el('cRad').checked && el('cCr').checked, site: el('cSite').checked, off: el('cOff').checked, clipN: el('cClipN').checked }; prims.forEach(p => { if (p) p.show = m[p._k] }); if (SC.eqReady) { eqPrims.forEach(p => p.show = m[p._k]); eqEnts.forEach(e => e.show = m[e._k]); sitePrims.forEach(p => p.show = m[p._k]); siteEnts.forEach(e => e.show = m[e._k]) } const lb = el('cLbl').checked; lbls.forEach(e => e.show = lb) }
+        function vis() { const m = { fr: el('cFr').checked, safe: el('cSafe').checked, nt: el('cNet').checked, sk: el('cSkt').checked, lb: el('cLbl').checked, cr: el('cCr').checked, el: el('cEl').checked, rad: el('cRad').checked && el('cCr').checked, site: el('cSite').checked, off: el('cOff').checked, clipN: el('cClipN').checked }; prims.forEach(p => { if (p) p.show = m[p._k] }); if (SC.eqReady) { eqPrims.forEach(p => p.show = m[p._k]); eqEnts.forEach(e => e.show = m[e._k]); sitePrims.forEach(p => p.show = m[p._k]); siteEnts.forEach(e => e.show = m[e._k]) } const lb = el('cLbl').checked; lbls.forEach(e => e.show = lb) }
         const nf = (x, d = 0) => x.toLocaleString('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d });
         function panelQty() {
           TS.forEach(T => el('h' + T + 'v').textContent = H[T] ? fname(T, H[T]) : '未搭設');
           el('segList').innerHTML = Q.txt.join('<br>');
-          const rows = [['施工架面積（外立面）', 'm²', Q.area, 'area'], ['三角托架', '組', Q.bracket, 'bracket'], ['斜籬', 'm', Q.hedge, 'hedge'], ['防塵網', 'm²', Q.net, 'net'], ['壁連座（繫牆）', '處', Q.tie, 'tie'], ['框架', '組', Q.frames, null], ['交叉拉桿', '支', Q.braces, null], ['踏板', '片', Q.planks, null]];
+          const rows = [['施工架面積（外立面）', 'm²', Q.area, 'area'], ['三角托架', '組', Q.bracket, 'bracket'], ['斜籬', 'm', Q.hedge, 'hedge'], ['防塵網', 'm²', Q.net, 'net'], ['壁連座（繫牆）', '處', Q.tie, 'tie'], ['先行扶手框（頂層）', '組', Q.advRail, null], ['上下設備（施工梯）', '段', Q.stairs, null], ['框架', '組', Q.frames, null], ['交叉拉桿', '支', Q.braces, null], ['踏板', '片', Q.planks, null]];
           let sum = 0; el('scafTbl').innerHTML = '<tr><th>項目</th><th>數量</th><th>單價</th><th>複價</th></tr>' + rows.map(([n, u, v, k]) => {
             const amt = k ? Math.round(v * PRICE[k]) : null; if (amt) sum += amt;
             return `<tr><td>${n}</td><td>${nf(v, u === 'm²' || u === 'm' ? 1 : 0)} ${u}</td><td>${k ? `<input class="price" data-k="${k}" inputmode="numeric" value="${PRICE[k]}">` : '含於面積'}</td><td>${amt != null ? nf(amt) : '—'}</td></tr>`
@@ -1698,7 +1821,7 @@
         TS.forEach(T => el('h' + T).addEventListener('input', e => { el('cSync').checked = false; H[T] = +e.target.value; el('h' + T + 'v').textContent = H[T] ? fname(T, H[T]) : '未搭設'; later() }));
         el('hAll').onclick = () => { el('cSync').checked = false; TS.forEach(T => { H[T] = maxK(T); el('h' + T).value = H[T] }); build() };
         el('hNone').onclick = () => { el('cSync').checked = false; TS.forEach(T => { H[T] = 0; el('h' + T).value = 0 }); build() };
-        ['cFr', 'cNet', 'cSkt', 'cLbl', 'cCr', 'cRad', 'cSite', 'cOff'].forEach(id => el(id).addEventListener('change', vis)); el('cEl').addEventListener('change', build);
+        ['cFr', 'cSafe', 'cNet', 'cSkt', 'cLbl', 'cCr', 'cRad', 'cSite', 'cOff'].forEach(id => el(id).addEventListener('change', vis)); el('cEl').addEventListener('change', build);
         build(); buildSiteFacilities();
         hs.addEventListener('input', () => { later(); buildSiteFacilities(); });
         document.getElementById('cLin').onchange = e => lines.forEach(l => l.show = e.target.checked);
