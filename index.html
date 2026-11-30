@@ -1108,17 +1108,9 @@
             const pA1 = up ? [sA2[0], sA2[1], z2 + .04] : [sA1[0], sA1[1], z2 + .04];
             const pB0 = up ? [sB1[0], sB1[1], z + .04] : [sB2[0], sB2[1], z + .04];
             const pB1 = up ? [sB2[0], sB2[1], z2 + .04] : [sB1[0], sB1[1], z2 + .04];
-            // 高辨識翠綠雙側斜弦管＋雙側斜向扶手＋扶手直立柱（穿透藍網仍清晰可見）
+            // 樓梯本體：雙側斜樑＋8 階踏板（依 F083／T1-A3 樓梯詳圖，不設扶手）
             pipe(stairG, pA0, pA1, 0.025);
             pipe(stairG, pB0, pB1, 0.025);
-            pipe(stairG, [pA0[0], pA0[1], pA0[2] + 0.90], [pA1[0], pA1[1], pA1[2] + 0.90], 0.020);
-            pipe(stairG, [pB0[0], pB0[1], pB0[2] + 0.90], [pB1[0], pB1[1], pB1[2] + 0.90], 0.020);
-            for (const f of [0.06, 0.50, 0.94]) {
-              const aP = [pA0[0] + (pA1[0] - pA0[0]) * f, pA0[1] + (pA1[1] - pA0[1]) * f, pA0[2] + (pA1[2] - pA0[2]) * f];
-              const bP = [pB0[0] + (pB1[0] - pB0[0]) * f, pB0[1] + (pB1[1] - pB0[1]) * f, pB0[2] + (pB1[2] - pB0[2]) * f];
-              pipe(stairG, aP, [aP[0], aP[1], aP[2] + 0.90], 0.015);
-              pipe(stairG, bP, [bP[0], bP[1], bP[2] + 0.90], 0.015);
-            }
             // 8 階水平防滑衝孔踏階板（對齊 劉技師-W182.9xH172.5 樓梯 CAD 8 階實尺）
             const steps = 8;
             const dX = pA1[0] - pA0[0], dY = pA1[1] - pA0[1], dL = Math.hypot(dX, dY) || 1;
