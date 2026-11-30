@@ -534,7 +534,7 @@
         await new Promise(r => { let done = false; tileset.initialTilesLoaded.addEventListener(() => { if (!done) { done = true; r() } }); setTimeout(() => { if (!done) { done = true; r() } }, 12000) });
         try { const c = await viewer.scene.sampleHeightMostDetailed([Cesium.Cartographic.fromDegrees(META.probe[0], META.probe[1])]); if (c[0] && isFinite(c[0].height)) baseH = c[0].height } catch (e) { }
         const mm = () => Cesium.Transforms.eastNorthUpToFixedFrame(Cesium.Cartesian3.fromDegrees(lon, lat, baseH + dH));
-        model = await Cesium.Model.fromGltfAsync({ url: 'bh13.glb?v=24', modelMatrix: mm(), upAxis: Cesium.Axis.Y, forwardAxis: Cesium.Axis.X });
+        model = await Cesium.Model.fromGltfAsync({ url: 'bh13.glb?v=25', modelMatrix: mm(), upAxis: Cesium.Axis.Y, forwardAxis: Cesium.Axis.X });
         viewer.scene.primitives.add(model);
         try { model.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(1.05, 0.55) } catch (e) { }
         const ground = viewer.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(siteLL().flat()), height: baseH, material: Cesium.Color.fromCssColorString('#8d9196') } });
