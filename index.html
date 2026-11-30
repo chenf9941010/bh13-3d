@@ -1206,32 +1206,34 @@
             const next = k => pc.closed ? (k + 1) % pairs.length : Math.min(k + 1, pairs.length - 1);
             const prevIdx = k => pc.closed ? (k - 1 + pairs.length) % pairs.length : Math.max(0, k - 1);
             const bayCut = k => { if (!useElvCut || !isMain) return false; const k2 = next(k); if (k2 === k) return false; const m = lerp(pairs[k][1], pairs[k2][1], 0.5); return inElvCut(T, m) };
-            // T1-A2 上下設施定位（A/B 棟各 4 座）：每座佔用 1 跨作為樓梯跨，逐層「之字形折返」爬升；
-            // 左右相鄰跨保留踏板作為各層休息平台（上下樓梯口），故選跨時要求前後相鄰跨皆為連續、未被電梯開口截斷之同側跨
-            const stairMap = new Map();
+            // T1-A2 上下設施（A/B 棟各 4 座）— 依東源標準圖 CE-QA-C-01-F083「外牆施工架上下設備詳圖」：
+            // 每步一組 180×170~200 樓梯，逐步往旁移一跨、同向連續爬升，立面呈一條連續斜線；
+            // 遇同一立面盡頭（轉角／電梯開口／斷頭）才於該跨折返，反向繼續斜爬。
+            // flight.get(`${k}|${n}`) = up（n = 由最低步起算之絕對步數）
+            const flight = new Map();
             if (isMain && SCAF.stairs) {
               const bayLenOf = k => { const k2 = next(k); return k2 === k ? 0 : Math.hypot(pairs[k2][1][0] - pairs[k][1][0], pairs[k2][1][1] - pairs[k][1][1]); };
               const okBay = k => !bayCut(k) && bayLenOf(k) >= 1.1;
-              const reserved = new Set();
+              const nLifts = Math.ceil((topZ - lvl(1)) / SC.lift) + 2;
               for (const s of SCAF.stairs.filter(x => x[2] === T)) {
-                let bestK = -1, bestD = 1e9;
-                for (let pass = 0; pass < 2 && bestK < 0; pass++) {
-                  for (let k = 0; k < pairs.length; k++) {
-                    if (reserved.has(k) || !okBay(k)) continue;
-                    const kp = prevIdx(k), kn = next(k);
-                    // 第一輪：前後皆需有可作休息平台之同側跨；第二輪放寬至至少一側
-                    const landP = kp !== k && okBay(kp) && !stairMap.has(kp) && pairs[kp][2] === pairs[k][2];
-                    const landN = kn !== k && okBay(kn) && !stairMap.has(kn) && pairs[kn][2] === pairs[k][2];
-                    if (pass === 0 ? !(landP && landN) : !(landP || landN)) continue;
-                    const m = lerp(lerp(pairs[k][0], pairs[k][1], 0.5), lerp(pairs[kn][0], pairs[kn][1], 0.5), 0.5);
-                    const d = Math.hypot(m[0] - s[0], m[1] - s[1]);
-                    if (d < bestD) { bestD = d; bestK = k; }
-                  }
+                let k0 = -1, bestD = 1e9;
+                for (let k = 0; k < pairs.length; k++) {
+                  if (!okBay(k)) continue;
+                  const m = lerp(lerp(pairs[k][0], pairs[k][1], 0.5), lerp(pairs[next(k)][0], pairs[next(k)][1], 0.5), 0.5);
+                  const d = Math.hypot(m[0] - s[0], m[1] - s[1]);
+                  if (d < bestD) { bestD = d; k0 = k; }
                 }
-                if (bestK < 0) continue;
-                stairMap.set(bestK, true);
-                // 樓梯跨與相鄰休息平台跨不得再配置其他樓梯
-                reserved.add(bestK); reserved.add(prevIdx(bestK)); reserved.add(next(bestK));
+                if (k0 < 0) continue;
+                // 同一立面（同 side）且連續可用之跨範圍
+                const side = pairs[k0][2], inRun = k => okBay(k) && pairs[k][2] === side;
+                const runLen = (k, step) => { let c = 0, kk = k; for (let i = 0; i < pairs.length; i++) { const kn = step > 0 ? next(kk) : prevIdx(kk); if (kn === kk || !inRun(kn)) break; kk = kn; c++; } return c; };
+                let dir = runLen(k0, 1) >= runLen(k0, -1) ? 1 : -1, k = k0;
+                for (let n = 0; n < nLifts; n++) {
+                  const key = k + '|' + n;
+                  if (!flight.has(key)) flight.set(key, dir > 0);
+                  const kn = dir > 0 ? next(k) : prevIdx(k);
+                  if (kn !== k && inRun(kn)) k = kn; else dir = -dir; // 立面盡頭於同跨折返
+                }
               }
             }
             // 偵測施工架轉折角（轉角 ≥ 25° 處設置專用轉角鋼管護欄，符合說明 3）
@@ -1262,6 +1264,7 @@
               }
             };
             const segs = segmentsOf(T, kTop, topZ);
+            const zBase = Math.min(...segs.map(q => q.z0));
             for (const sg of segs) {
               const Hh = sg.z1 - sg.z0, lifts = Math.max(1, Math.ceil(Hh / SC.lift));
               if (hi) {
@@ -1285,9 +1288,11 @@
                 for (let k = 0; k < pairs.length; k++) {
                   const k2 = next(k); if (k2 === k || bayCut(k)) continue;
                   const i1 = pairs[k][0], i2 = pairs[k2][0], o1 = pairs[k][1], o2 = pairs[k2][1], n = sd[pairs[k][2]].n;
-                  // 樓梯跨每一步皆為樓梯（樓板開口），方向依絕對步數奇偶交替 → 立面呈「之」字折返
-                  const isStairFlight = stairMap.has(k);
-                  const stairUp = (((Math.round(z / SC.lift)) % 2) + 2) % 2 === 0;
+                  const nAbs = Math.round((z - zBase) / SC.lift);
+                  const isStairFlight = flight.has(k + '|' + nAbs);
+                  const stairUp = flight.get(k + '|' + nAbs);
+                  // 下一步樓梯正上方之樓板須開口（避免踏板蓋住樓梯淨高）
+                  const stairOpening = flight.has(k + '|' + (nAbs - 1));
                   // 內外水平繫桿
                   pipe(fr, [i1[0], i1[1], z], [i2[0], i2[1], z], .016);
                   pipe(fr, [o1[0], o1[1], z], [o2[0], o2[1], z], .016);
@@ -1303,7 +1308,7 @@
                     }
                   }
                   // 工作踏板／上下設施樓梯（樓梯爬升跨改繪 8 階翠綠衝孔鋼樓梯，休息平台跨保留踏板）
-                  if (l > 0 && !isStairFlight) drawPlankUnit(i1, i2, o1, o2, n, z, Wd, isMain);
+                  if (l > 0 && !isStairFlight && !stairOpening) drawPlankUnit(i1, i2, o1, o2, n, z, Wd, isMain);
                   if (isStairFlight) drawStairUnit(i1, i2, o1, o2, z, z2, stairUp);
                   // 轉角專用鋼管護欄（說明 3：於折角頂點補立內外封閉雙層鋼管護欄）
                   if (l > 0 && cornerSet.has(k)) {
