@@ -1431,9 +1431,24 @@
           </div>
         </div>
 
-        <div class="sec-title">塔吊・施工電梯（簡報 1.10）</div>
+        <div class="sec-title">塔吊（塔吊施工圖 11/30）・施工電梯（簡報 1.10）</div>
         <div class="card">
-          <label class="sw"><span class="sw-t">塔吊 JTL120F8（45M 動臂式）</span><input type="checkbox" id="cCr" checked><span class="sw-trk"></span></label>
+          <label class="sw"><span class="sw-t">塔吊 JTL120F8（45M 外爬式動臂）</span><input type="checkbox" id="cCr" checked><span class="sw-trk"></span></label>
+          <div class="slider-block">
+            <div class="slider-head"><span>塔吊階段（爬升圖）</span></div>
+            <select id="crSt" style="width:100%;padding:6px 8px;border-radius:8px;font-size:13px">
+              <option value="auto" selected>自動（依 B 棟結構進度）</option>
+              <option value="0">安裝：GL+31.0（塔尖 41.8）</option>
+              <option value="1">第 1 次爬升 9M：GL+40.0</option>
+              <option value="2">第 2 次爬升 12M：GL+52.0</option>
+              <option value="3">第 3 次爬升 9M：GL+61.0</option>
+              <option value="4">第 4 次爬升 12M：GL+73.0</option>
+              <option value="5">第 5 次爬升 9M：GL+82.0</option>
+              <option value="6">第 6 次爬升 9M：GL+91.0</option>
+              <option value="7">第 7 次爬升 9M：GL+100.0（塔尖 110.8）</option>
+              <option value="rm">拆除前：自降 8 節（塔尖 GL+85.4）</option>
+            </select>
+          </div>
           <label class="sw"><span class="sw-t">作業半徑圈（3.5～45 m）</span><input type="checkbox" id="cRad" checked><span class="sw-trk"></span></label>
           <label class="sw"><span class="sw-t">施工電梯（外爬／內爬）</span><input type="checkbox" id="cEl" checked><span class="sw-trk"></span></label>
           <div class="slider-block">
@@ -2964,7 +2979,21 @@
         const s0L = [(META.site[0][0] - A0[0]) * KX, (META.site[0][1] - A0[1]) * KY], s4L = [(META.site[4][0] - A0[0]) * KX, (META.site[4][1] - A0[1]) * KY];
         const RL = Math.hypot(s4L[0] - s0L[0], s4L[1] - s0L[1]), U = [(s4L[0] - s0L[0]) / RL, (s4L[1] - s0L[1]) / RL], NV = [U[1], -U[0]];
         const SD = (sv, dv) => [s0L[0] + sv * U[0] + dv * NV[0], s0L[1] + sv * U[1] + dv * NV[1]];
-        const CR = { p: SD(51.8, 21.5), mast: 1.8, jib: 45, tip0: 41.8, clr: 14.6, tieZ: lvl(3) + 1.7 };
+        // 塔吊（依「BH13 塔吊施工圖」驛達工程 2026/11/30：JARLWAY JTL120F8 45M 外爬式動臂塔吊，安裝座 1FL、夾 3-4FL，共爬升 7 次）
+        // 位置：DWG 塔吊平面中心套合基地座標（s=52.14、d=19.65，誤差約 ±7cm）；附牆架接 B 棟結構（沿主軸 +U 約 4.84m）
+        // st：回轉平台（吊臂根部）高程 GL+31→40→52→61→73→82→91→100；塔尖＝回轉高程＋10.8（安裝時 GL+41.8）
+        // ties：附牆高程（爬升圖紅線）：GL+11.5（3-4FL）、22.4、32.5、41.5、53.5、62.5、73.4、83.5；拆除前自降 8 節（24M）後塔尖 GL+85.4
+        const CR = { p: SD(52.14, 19.65), mast: 1.65, jib: 45, tipOff: 10.8, tieLen: 4.84,
+          st: [31.0, 40.0, 52.0, 61.0, 73.0, 82.0, 91.0, 100.0], climb: [0, 9, 12, 9, 12, 9, 9, 9],
+          ties: [11.5, 22.4, 32.5, 41.5, 53.5, 62.5, 73.4, 83.5], remTip: 85.4 };
+        const crStage = () => {
+          const v = el('crSt') ? el('crSt').value : 'auto';
+          if (v === 'rm') return { k: 7, slew: CR.remTip - CR.tipOff, nTie: 8, lbl: '拆除前（自降 8 節＝24M）' };
+          if (v !== 'auto') { const k = +v; return { k, slew: CR.st[k], nTie: k + 1, lbl: k ? `第 ${k} 次爬升後（+${CR.climb[k]}M）` : '安裝（坐 1FL 夾 3-4FL）' } }
+          const zB = BH.B ? lvl(Math.min(BH.B, maxK('B'))) : 0;   // 附牆接 B 棟：已完成之附牆層數決定可爬升階段
+          const n = CR.ties.filter(z => z <= zB + 0.01).length, k = Math.max(0, n - 1);
+          return { k, slew: CR.st[k], nTie: Math.max(1, n), lbl: (k ? `第 ${k} 次爬升後` : '安裝階段') + `（依 B 棟結構至 ${BH.B ? fname('B', BH.B) : '—'}）` };
+        };
         const ELV = [
           { nm: 'A棟 外爬式 SC200-45', T: 'A', top: 24, car: [3.0, 1.4, 2.0], c: SD(38.9, 31), mo: [-0.95, 1.05], ext: true },
           { nm: 'B棟 外爬式 SC200-45', T: 'B', top: 24, car: [3.0, 1.4, 2.0], c: SD(53.9, 31), mo: [0.95, 1.05], ext: true },
@@ -3001,8 +3030,8 @@
               }
             }); e._k = key; eqEnts.push(e)
           };
-          // 塔吊：塔尖 = max(安裝 GL+41.8, 最高樓版 + 14.6)；14.6 = 41.8 − 8F 樓版(27.2)，即「8樓板後使用」時的淨空
-          const ang0 = Math.atan2(U[1], U[0]), tip = Math.max(CR.tip0, top + CR.clr), slew = tip - 7, piv = slew + 1.5;
+          // 塔吊：依爬升圖階段（回轉平台高程 GL+31～100），附牆逐次增設於 B 棟
+          const STG = crStage(), ang0 = Math.atan2(U[1], U[0]), slew = STG.slew, tip = slew + CR.tipOff, piv = slew + 1.5;
           const hd = +el('crH').value * Math.PI / 180, R = +el('crR').value, dir = [Math.sin(hd), Math.cos(hd)], th = Math.acos(Math.min(1, R / CR.jib));
           const y = new G(), k = new G(), cw = new G(), hk = new G(), c = CR.p;
           mastL(y, c, CR.mast, 0, slew, ang0);
@@ -3014,14 +3043,27 @@
           const ap = [c[0], c[1], tip]; y.box([c[0] - dir[0] * 1.0, c[1] - dir[1] * 1.0, slew + 1.2], ap, .18, .18); y.box([c[0] + dir[0] * 1.0, c[1] + dir[1] * 1.0, slew + 1.2], ap, .18, .18);
           k.box(ap, [jt[0], jt[1], jt[2] + .6], .03, .03); k.box(ap, bk, .03, .03);
           cw.box([c[0] + dir[0] * .2 - dir[1] * 1.4, c[1] + dir[1] * .2 + dir[0] * 1.4, slew + 1.3], [c[0] + dir[0] * 1.6 - dir[1] * 1.4, c[1] + dir[1] * 1.6 + dir[0] * 1.4, slew + 1.3], 1.4, 2.0);
-          const hz = Math.max(top + 3, 3); hk.box(jt, [jt[0], jt[1], hz], .04, .04); hk.box([jt[0], jt[1], hz + .3], [jt[0], jt[1], hz - .5], .5, .5);
-          if (BH.B >= 4) { const tB = SD(55.2, 21.5);[-1, 1].forEach(sg => { const q = [c[0] + U[0] * sg * .9, c[1] + U[1] * sg * .9]; y.box([q[0], q[1], CR.tieZ], [tB[0] + U[0] * sg * 1.5, tB[1] + U[1] * sg * 1.5, CR.tieZ], .2, .2) }) }
+          const hz = Math.max(3, Math.min(jt[2] - 3, top + 3)); hk.box(jt, [jt[0], jt[1], hz], .04, .04); hk.box([jt[0], jt[1], hz + .3], [jt[0], jt[1], hz - .5], .5, .5);
+          // 附牆架（爬升圖紅線高程）：附著框箍住標準節＋2 支撐桿接 B 棟結構＋1 支斜撐
+          const hm = CR.mast / 2 + .12, tieZs = CR.ties.slice(0, STG.nTie).filter(z => z < slew - 1);
+          for (const z of tieZs) {
+            const cn = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [c[0] + U[0] * a * hm + NV[0] * b * hm, c[1] + U[1] * a * hm + NV[1] * b * hm]);
+            for (let i = 0; i < 4; i++) y.box([cn[i][0], cn[i][1], z], [cn[(i + 1) % 4][0], cn[(i + 1) % 4][1], z], .22, .22);
+            const wA = [c[0] + U[0] * CR.tieLen - NV[0] * 1.3, c[1] + U[1] * CR.tieLen - NV[1] * 1.3], wB = [c[0] + U[0] * CR.tieLen + NV[0] * 1.3, c[1] + U[1] * CR.tieLen + NV[1] * 1.3];
+            y.box([cn[1][0], cn[1][1], z], [wA[0], wA[1], z], .18, .18); y.box([cn[2][0], cn[2][1], z], [wB[0], wB[1], z], .18, .18);
+            y.box([cn[1][0], cn[1][1], z], [wB[0], wB[1], z], .14, .14);
+            for (const w of [wA, wB]) cw.box([w[0] - U[0] * .05, w[1] - U[1] * .05, z], [w[0] + U[0] * .05, w[1] + U[1] * .05, z], .45, .45);
+          }
           const P = (g, col, a, key) => { if (!g || !g.i.length) return; const bytes = buildGlbBytes([{ g, css: col, alpha: a, met: 0.4, rough: 0.5 }]); if (!bytes) return; const url = URL.createObjectURL(new Blob([bytes], { type: 'model/gltf-binary' })); Cesium.Model.fromGltfAsync({ url, modelMatrix: enuM(), upAxis: Cesium.Axis.Y, forwardAxis: Cesium.Axis.X, clippingPlanes: SEC.makeCol() }).then(m => { setTimeout(() => URL.revokeObjectURL(url), 5000); if (myEqGen !== eqGen) { try { m.destroy(); } catch (e) { } return; } m._k = key; viewer.scene.primitives.add(m); eqPrims.push(m); SEC.syncModel(m, false); vis(); }); };
           P(y, '#f2c200', 1, 'cr'); P(cw, '#5d6670', 1, 'cr'); P(k, '#222222', 1, 'cr'); P(hk, '#333333', 1, 'cr');
-          const t = loadAt(R); lab(W(c[0], c[1], tip + 2.5), `塔吊 JTL120F8・塔尖 GL+${tip.toFixed(1)} m`, '#9a7b00', 'cr');
+          const t = loadAt(R); lab(W(c[0], c[1], tip + 2.5), `塔吊 JTL120F8・${STG.k ? '第' + STG.k + '次爬升' : '安裝'}・塔尖 GL+${tip.toFixed(1)} m`, '#9a7b00', 'cr');
           lab(W(jt[0], jt[1], hz + 2), `R ${R.toFixed(1)} m・${t.toFixed(2)} t`, '#c8102e', 'cr');
           el('crHv').textContent = el('crH').value + '°（正北順時針）'; el('crRv').textContent = R.toFixed(1) + ' m';
-          el('crTxt').innerHTML = `吊升荷重 <b style="color:var(--acc)">${t.toFixed(2)} t</b>（2倍率，3.5～27.3 m 為 4.0 t，其餘依荷重表內插，以原廠表為準）<br>塔尖 GL+${tip.toFixed(1)} m：安裝 GL+41.8 m，之後取最高樓版＋14.6 m（假設淨空同8F啟用時）；拆除前自降8節至 GL+85.4 m`;
+          const topTie = tieZs.length ? tieZs[tieZs.length - 1] : 0;
+          el('crTxt').innerHTML = `吊升荷重 <b style="color:var(--acc)">${t.toFixed(2)} t</b>（2倍率，3.5～27.3 m 為 4.0 t，其餘依荷重表內插，以原廠表為準）<br>` +
+            `階段：<b>${STG.lbl}</b>　回轉平台 GL+${slew.toFixed(1)} m・塔尖 GL+${tip.toFixed(1)} m<br>` +
+            `附牆 ${tieZs.length} 道（接 B 棟）：${tieZs.map(z => 'GL+' + z.toFixed(1)).join('、') || '—'}；最上道附牆以上自由高 ${(slew - topTie).toFixed(1)} m<br>` +
+            `依 BH13 塔吊施工圖（2026/11/30）：安裝坐 1FL 夾 3-4FL，爬升 9／12／9／12／9／9／9 M 共 7 次至 GL+100 M；拆除前自降 8 節（24M）至塔尖 GL+85.4 M`;
           const ring = (r, col, w, dash) => {
             const pts = []; for (let i = 0; i <= 96; i++) { const a = i / 96 * 2 * Math.PI; pts.push(W(c[0] + r * Math.sin(a), c[1] + r * Math.cos(a), 0.35)) }
             const e = viewer.entities.add({ polyline: { positions: pts, width: w, material: dash ? new Cesium.PolylineDashMaterialProperty({ color: Cesium.Color.fromCssColorString(col) }) : Cesium.Color.fromCssColorString(col) } }); e._k = 'rad'; eqEnts.push(e)
@@ -3042,6 +3084,7 @@
           vis()
         }
         ['crH', 'crR'].forEach(id => el(id).addEventListener('input', () => { clearTimeout(SC.eqT); SC.eqT = setTimeout(equip, 60) }));
+        el('crSt').addEventListener('change', equip);
         // ---------- 圍籬・洗車台・出入口・工務所（依「工務所及洗車台及圍籬.dwg」實尺座標建置，誤差 < 1cm） ----------
         let sitePrims = [], siteEnts = [], siteGen = 0;
         function buildSiteFacilities() {
