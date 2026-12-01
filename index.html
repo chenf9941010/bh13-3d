@@ -418,14 +418,41 @@
       transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    /* 4-Tab Apple Segmented Control */
+    /* 5-Tab Apple Segmented Control */
     .tabs {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       gap: 2px;
       background: var(--seg-bg);
       padding: 3px;
       border-radius: 11px;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .preset-grid button {
+      font-size: 12px;
+      min-height: 32px;
+      padding: 5px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      text-align: left;
+    }
+
+    .preset-grid button small {
+      font-size: 10.5px;
+      color: var(--mute);
+      font-weight: 500;
+    }
+
+    .preset-grid button.on small {
+      color: rgba(255, 255, 255, 0.85);
     }
 
     .tabs button {
@@ -1310,6 +1337,11 @@
     </button>
     <button id="mc" title="清除量測">✕</button>
     <span class="dock-sep"></span>
+    <button id="secBtn" class="dock-btn" title="開啟 3D 剖面檢討（檢視搭架與建築關係）">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20" stroke-dasharray="2.5 2"/><path d="M7 9h2M7 13h2M15 9h2"/></svg>
+      <span>剖面</span>
+    </button>
+    <span class="dock-sep"></span>
     <button id="camBtn" class="dock-btn" title="進入高解析取景相機">
       <svg viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.2"/></svg>
       <span>相機</span>
@@ -1331,6 +1363,7 @@
       <div class="tabs" id="panelTabs" role="tablist">
         <button type="button" data-tab="layers" class="on" role="tab">圖層</button>
         <button type="button" data-tab="progress" role="tab">進度</button>
+        <button type="button" data-tab="section" role="tab">剖面</button>
         <button type="button" data-tab="cost" role="tab">估價</button>
         <button type="button" data-tab="calib" role="tab">校正</button>
       </div>
@@ -1413,7 +1446,56 @@
         </div>
       </section>
 
-      <!-- TAB 3: 估價 -->
+      <!-- TAB 3: 剖面（危評檢討） -->
+      <section class="pane" data-pane="section">
+        <div class="sec-title">危評 3D 剖面裁切</div>
+        <div class="card">
+          <label class="sw"><span class="sw-t">啟用 3D 剖面裁切<span class="sw-sub">即時切開建物與外架檢討圖說</span></span><input type="checkbox" id="cSec"><span class="sw-trk"></span></label>
+          <div class="card-pad" style="border-bottom:0.5px solid var(--sep)">
+            <div style="font-size:12px;color:var(--mute);margin-bottom:6px">剖切軸向（對齊基地 31.3° 主軸）</div>
+            <div class="seg full" id="sSecAxis">
+              <button type="button" data-axis="AL" class="on">縱剖 A↔B</button>
+              <button type="button" data-axis="PP">橫剖 前↔後</button>
+              <button type="button" data-axis="Z">水平 樓層</button>
+            </div>
+          </div>
+          <div class="slider-block">
+            <div class="slider-head"><span id="secPosLbl">剖切位置</span><b id="secPosV" class="val-pill">-23.1 m</b></div>
+            <input type="range" id="secPos" min="-42" max="44" step="0.2" value="-23.1">
+          </div>
+          <div class="row-item">
+            <div class="btn-row" style="width:100%">
+              <button type="button" id="secFlip">⇄ 翻轉裁切側</button>
+              <button type="button" id="secLook" class="primary">⌖ 正視剖面</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec-title">危評常用剖面（一鍵定位＋正視）</div>
+        <div class="card card-pad">
+          <div class="preset-grid" id="secPresets">
+            <button type="button" data-preset="a_al"><span>A棟 縱剖</span><small>中心</small></button>
+            <button type="button" data-preset="b_al"><span>B棟 縱剖</span><small>中心</small></button>
+            <button type="button" data-preset="c_al"><span>中間連接段</span><small>A/B間</small></button>
+            <button type="button" data-preset="ab_pp"><span>前後橫剖</span><small>惠中↔鄰房</small></button>
+            <button type="button" data-preset="f4_z"><span>4F 托架層</span><small>GL+15.2m</small></button>
+            <button type="button" data-preset="f16_z"><span>16F 托架層</span><small>GL+56.0m</small></button>
+            <button type="button" data-preset="rf_z"><span>屋突 R1F</span><small>GL+86.8m</small></button>
+            <button type="button" data-preset="stair_pp"><span>上下設備</span><small>樓梯跨</small></button>
+          </div>
+        </div>
+
+        <div class="sec-title">裁切對象與輔助顯示</div>
+        <div class="card">
+          <label class="sw"><span class="sw-t">剖切建物（BH13 主體）</span><input type="checkbox" id="cSecBld" checked><span class="sw-trk"></span></label>
+          <label class="sw"><span class="sw-t">剖切鷹架・托架・設備</span><input type="checkbox" id="cSecScaf" checked><span class="sw-trk"></span></label>
+          <label class="sw"><span class="sw-t">剖面時隱藏外網與牌面<span class="sw-sub">看清架體、托架與壁連座搭接</span></span><input type="checkbox" id="cSecHideNet" checked><span class="sw-trk"></span></label>
+          <label class="sw"><span class="sw-t">顯示剖切基準框面</span><input type="checkbox" id="cSecPlane" checked><span class="sw-trk"></span></label>
+          <label class="sw"><span class="sw-t">切口邊緣高亮線</span><input type="checkbox" id="cSecEdge" checked><span class="sw-trk"></span></label>
+        </div>
+      </section>
+
+      <!-- TAB 4: 估價 -->
       <section class="pane" data-pane="cost">
         <div class="sec-title">鷹架組態設定</div>
         <div class="card">
@@ -1573,16 +1655,19 @@
         setTheme(root.dataset.theme === 'light' ? 'dark' : 'light');
       });
 
-      // 4-Tab Apple Segmented navigation (auto-opens mobile sheet if collapsed)
+      // 5-Tab Apple Segmented navigation (auto-opens mobile sheet if collapsed)
       const panel = document.getElementById('panel');
       const tabBar = document.getElementById('panelTabs');
+      const openTab = (target) => {
+        tabBar.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.tab === target));
+        panel.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === target));
+        if (panel.classList.contains('closed')) panel.classList.remove('closed');
+      };
+      window._openTab = openTab;
       tabBar.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-tab]');
         if (!b) return;
-        const target = b.dataset.tab;
-        tabBar.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-        panel.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === target));
-        if (panel.classList.contains('closed')) panel.classList.remove('closed');
+        openTab(b.dataset.tab);
       });
 
       // Mobile grabber toggles sheet open/closed
@@ -1993,6 +2078,7 @@
           return out;
         }
         let buildGen = 0;
+        let SEC = { on: false, axis: 'AL', pos: -23.1, flip: false, syncModel: () => { }, update: () => { }, updateVisual: () => { } };
         function addGlbLayer(parts, key, targetArr, gen) {
           const bytes = buildGlbBytes(parts);
           if (!bytes) return;
@@ -2004,6 +2090,7 @@
             m._k = key;
             viewer.scene.primitives.add(m);
             targetArr.push(m);
+            SEC.syncModel(m, false);
             vis();
           }).catch(e => console.error('GLB layer err:', key, e));
         }
@@ -2076,6 +2163,7 @@
               asynchronous: false
             }));
             if (key) pr._k = key;
+            pr._isRaw = true;
             out.push(pr);
           }
           return out;
@@ -2118,7 +2206,7 @@
             geometryInstances: new Cesium.GeometryInstance({ geometry: geo }), modelMatrix: enuM(), compressVertices: false,
             appearance: new Cesium.MaterialAppearance({ material: Cesium.Material.fromType('Image', { image: panelImg(t) }), flat: true, faceForward: true, translucent: false, closed: false }), asynchronous: false
           }));
-          pr._k = 'lb'; return pr
+          pr._k = 'lb'; pr._isRaw = true; return pr
         }
         const ptxt = (T, k) => k <= TW[T].topF ? String(k) : 'R' + (k - TW[T].topF);
         // 外爬式施工電梯開口判定（距車廂中心 2.1m 內預留鷹架開口，避免鷹架貫穿電梯）
@@ -2672,7 +2760,7 @@
           cw.box([c[0] + dir[0] * .2 - dir[1] * 1.4, c[1] + dir[1] * .2 + dir[0] * 1.4, slew + 1.3], [c[0] + dir[0] * 1.6 - dir[1] * 1.4, c[1] + dir[1] * 1.6 + dir[0] * 1.4, slew + 1.3], 1.4, 2.0);
           const hz = Math.max(top + 3, 3); hk.box(jt, [jt[0], jt[1], hz], .04, .04); hk.box([jt[0], jt[1], hz + .3], [jt[0], jt[1], hz - .5], .5, .5);
           if (BH.B >= 4) { const tB = SD(55.2, 21.5);[-1, 1].forEach(sg => { const q = [c[0] + U[0] * sg * .9, c[1] + U[1] * sg * .9]; y.box([q[0], q[1], CR.tieZ], [tB[0] + U[0] * sg * 1.5, tB[1] + U[1] * sg * 1.5, CR.tieZ], .2, .2) }) }
-          const P = (g, col, a, key) => { if (!g || !g.i.length) return; const bytes = buildGlbBytes([{ g, css: col, alpha: a, met: 0.4, rough: 0.5 }]); if (!bytes) return; const url = URL.createObjectURL(new Blob([bytes], { type: 'model/gltf-binary' })); Cesium.Model.fromGltfAsync({ url, modelMatrix: enuM(), upAxis: Cesium.Axis.Y, forwardAxis: Cesium.Axis.X }).then(m => { setTimeout(() => URL.revokeObjectURL(url), 5000); if (myEqGen !== eqGen) { try { m.destroy(); } catch (e) { } return; } m._k = key; viewer.scene.primitives.add(m); eqPrims.push(m); vis(); }); };
+          const P = (g, col, a, key) => { if (!g || !g.i.length) return; const bytes = buildGlbBytes([{ g, css: col, alpha: a, met: 0.4, rough: 0.5 }]); if (!bytes) return; const url = URL.createObjectURL(new Blob([bytes], { type: 'model/gltf-binary' })); Cesium.Model.fromGltfAsync({ url, modelMatrix: enuM(), upAxis: Cesium.Axis.Y, forwardAxis: Cesium.Axis.X }).then(m => { setTimeout(() => URL.revokeObjectURL(url), 5000); if (myEqGen !== eqGen) { try { m.destroy(); } catch (e) { } return; } m._k = key; viewer.scene.primitives.add(m); eqPrims.push(m); SEC.syncModel(m, false); vis(); }); };
           P(y, '#f2c200', 1, 'cr'); P(cw, '#5d6670', 1, 'cr'); P(k, '#222222', 1, 'cr'); P(hk, '#333333', 1, 'cr');
           const t = loadAt(R); lab(W(c[0], c[1], tip + 2.5), `塔吊 JTL120F8・塔尖 GL+${tip.toFixed(1)} m`, '#9a7b00', 'cr');
           lab(W(jt[0], jt[1], hz + 2), `R ${R.toFixed(1)} m・${t.toFixed(2)} t`, '#c8102e', 'cr');
@@ -2929,6 +3017,7 @@
               m._k = key;
               viewer.scene.primitives.add(m);
               sitePrims.push(m);
+              SEC.syncModel(m, false);
               vis();
             });
           };
@@ -2959,7 +3048,7 @@
           ], 'clipN');
           vis();
         }
-        function vis() { const m = { fr: el('cFr').checked, safe: el('cSafe').checked, nt: el('cNet').checked, sk: el('cSkt').checked, lb: el('cLbl').checked, cr: el('cCr').checked, el: el('cEl').checked, rad: el('cRad').checked && el('cCr').checked, site: el('cSite').checked, off: el('cOff').checked, clipN: el('cClipN').checked }; prims.forEach(p => { if (p) p.show = m[p._k] }); if (SC.eqReady) { eqPrims.forEach(p => p.show = m[p._k]); eqEnts.forEach(e => e.show = m[e._k]); sitePrims.forEach(p => p.show = m[p._k]); siteEnts.forEach(e => e.show = m[e._k]) } const lb = el('cLbl').checked; lbls.forEach(e => e.show = lb) }
+        function vis() { const m = { fr: el('cFr').checked, safe: el('cSafe').checked, nt: el('cNet').checked, sk: el('cSkt').checked, lb: el('cLbl').checked, cr: el('cCr').checked, el: el('cEl').checked, rad: el('cRad').checked && el('cCr').checked, site: el('cSite').checked, off: el('cOff').checked, clipN: el('cClipN').checked }; const hideRaw = !!(SEC && SEC.on && el('cSecHideNet') && el('cSecHideNet').checked); prims.forEach(p => { if (p) p.show = m[p._k] && !(hideRaw && p._isRaw) }); if (SC.eqReady) { eqPrims.forEach(p => p.show = m[p._k]); eqEnts.forEach(e => e.show = m[e._k]); sitePrims.forEach(p => p.show = m[p._k]); siteEnts.forEach(e => e.show = m[e._k]) } const lb = el('cLbl').checked && !hideRaw; lbls.forEach(e => e.show = lb) }
         const nf = (x, d = 0) => x.toLocaleString('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d });
         function panelQty() {
           TS.forEach(T => el('h' + T + 'v').textContent = H[T] ? fname(T, H[T]) : '未搭設');
@@ -2983,7 +3072,7 @@
         el('hNone').onclick = () => { el('cSync').checked = false; TS.forEach(T => { H[T] = 0; el('h' + T).value = 0 }); build() };
         ['cFr', 'cSafe', 'cNet', 'cSkt', 'cLbl', 'cCr', 'cRad', 'cSite', 'cOff'].forEach(id => el(id).addEventListener('change', vis)); el('cEl').addEventListener('change', build);
         build(); buildSiteFacilities();
-        hs.addEventListener('input', () => { later(); buildSiteFacilities(); });
+        hs.addEventListener('input', () => { later(); buildSiteFacilities(); SEC.updateVisual(); });
         document.getElementById('cLin').onchange = e => lines.forEach(l => l.show = e.target.checked);
         const updClip = () => { mkClip(); ground.show = document.getElementById('cClip').checked; groundN.show = document.getElementById('cClipN').checked; vis(); };
         document.getElementById('cClip').onchange = updClip;
@@ -2994,7 +3083,7 @@
           lon = A0[0] + OFF[0] / KX; lat = A0[1] + OFF[1] / KY; try { localStorage.setItem('bh13_off2', JSON.stringify(OFF)) } catch (e) { }
           mkClip(); ground.polygon.hierarchy = Cesium.Cartesian3.fromDegreesArray(siteLL().flat()); groundN.polygon.hierarchy = Cesium.Cartesian3.fromDegreesArray(northLotLL().flat()); model.modelMatrix = mm();
           lines.forEach((e, i) => e.polyline.positions = linePos(META.lines[i])); tl.forEach(o => o.e.position = Cesium.Cartesian3.fromDegrees(...sh(o.L.p), baseH + o.L.h));
-          later(); buildSiteFacilities(); offTxt()
+          later(); buildSiteFacilities(); SEC.updateVisual(); offTxt()
         }
         const AL = [Math.sin(31.3 * Math.PI / 180), Math.cos(31.3 * Math.PI / 180)], PP = [Math.sin(301.3 * Math.PI / 180), Math.cos(301.3 * Math.PI / 180)];
         document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const st = +el('mvStep').value, d = b.dataset.mv, sg = d[1] === '+' ? 1 : -1, u = d[0] === 'a' ? AL : PP; OFF[0] += u[0] * st * sg; OFF[1] += u[1] * st * sg; applyOff() });
@@ -3008,6 +3097,191 @@
           OFF = [(tlon - s0[0]) * KX, (tlat - s0[1]) * KY]; cal = false; el('calBtn').classList.remove('on'); applyOff()
         }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
         offTxt();
+        // ---------- 危評 3D 剖面檢討（對齊基地 31.3° 主軸，同步裁切建物、施工架、托架、上下設備與塔吊） ----------
+        {
+          const zFloorTxt = (z) => {
+            let bestK = 1;
+            for (let k = 1; k <= 30; k++) { if (lvl(k) <= z + 0.05) bestK = k; else break; }
+            const dz = z - lvl(bestK);
+            const fl = bestK <= 25 ? (bestK + 'F') : ('R' + (bestK - 25) + 'F');
+            return `GL+${z.toFixed(1)}m・${fl}${dz >= 0.05 ? '+' + dz.toFixed(1) + 'm' : ''}`;
+          };
+          const AX = {
+            AL: { min: -42, max: 44, step: 0.2, def: -23.1, title: '沿惠中路位置（A→B）', u: () => [AL[0], AL[1], 0], fmt: p => `${p >= 0 ? '+' : ''}${p.toFixed(1)} m${p < -6 ? '・A棟' : p > 8 ? '・B棟' : '・連接段'}` },
+            PP: { min: -26, max: 16, step: 0.2, def: -5.1, title: '垂惠中路位置（後→前）', u: () => [PP[0], PP[1], 0], fmt: p => `${p >= 0 ? '+' : ''}${p.toFixed(1)} m${p > 4 ? '・臨惠中路' : p < -14 ? '・背側鄰房' : '・中軸'}` },
+            Z: { min: 0, max: 102, step: 0.2, def: 15.2, title: '水平剖切高程', u: () => [0, 0, 1], fmt: zFloorTxt }
+          };
+          const PRESETS = {
+            a_al: { axis: 'AL', pos: -23.1, flip: false, cZ: 42 },
+            b_al: { axis: 'AL', pos: 25.1, flip: true, cZ: 44 },
+            c_al: { axis: 'AL', pos: 1.0, flip: false, cZ: 28 },
+            ab_pp: { axis: 'PP', pos: -5.1, flip: false, cZ: 42 },
+            f4_z: { axis: 'Z', pos: 15.2, flip: false, cZ: 15.2 },
+            f16_z: { axis: 'Z', pos: 56.0, flip: false, cZ: 56.0 },
+            rf_z: { axis: 'Z', pos: 86.8, flip: false, cZ: 86.8 },
+            stair_pp: { axis: 'PP', pos: -6.0, flip: false, cZ: 34 }
+          };
+          const planeVec = () => {
+            const u = AX[SEC.axis].u();
+            const s = SEC.flip ? 1 : -1;
+            return { n: new Cesium.Cartesian3(s * u[0], s * u[1], s * u[2]), d: -s * SEC.pos };
+          };
+          let secPlaneEnt = null, secLineEnt = null;
+          const makeCornersW = () => {
+            const M = enuM();
+            const pt = (al, pp, z) => Cesium.Matrix4.multiplyByPoint(M, new Cesium.Cartesian3(al * AL[0] + pp * PP[0], al * AL[1] + pp * PP[1], z), new Cesium.Cartesian3());
+            if (SEC.axis === 'AL') return [pt(SEC.pos, -28, -1), pt(SEC.pos, 18, -1), pt(SEC.pos, 18, 104), pt(SEC.pos, -28, 104)];
+            if (SEC.axis === 'PP') return [pt(-44, SEC.pos, -1), pt(46, SEC.pos, -1), pt(46, SEC.pos, 104), pt(-44, SEC.pos, 104)];
+            return [pt(-44, -28, SEC.pos), pt(46, -28, SEC.pos), pt(46, 18, SEC.pos), pt(-44, 18, SEC.pos)];
+          };
+          const updateVisual = () => {
+            const show = SEC.on && el('cSecPlane').checked && !document.body.classList.contains('cam');
+            if (!show) {
+              if (secPlaneEnt) secPlaneEnt.show = false;
+              if (secLineEnt) secLineEnt.show = false;
+              return;
+            }
+            const c = makeCornersW();
+            const loop = [c[0], c[1], c[2], c[3], c[0]];
+            if (!secPlaneEnt) {
+              secPlaneEnt = viewer.entities.add({
+                polygon: {
+                  hierarchy: new Cesium.PolygonHierarchy(c),
+                  perPositionHeight: true,
+                  material: Cesium.Color.fromCssColorString('#0a84ff').withAlpha(0.08),
+                  outline: false
+                }
+              });
+              secLineEnt = viewer.entities.add({
+                polyline: {
+                  positions: loop,
+                  width: 2.2,
+                  material: Cesium.Color.fromCssColorString('#0a84ff').withAlpha(0.85)
+                }
+              });
+            } else {
+              secPlaneEnt.polygon.hierarchy = new Cesium.PolygonHierarchy(c);
+              secLineEnt.polyline.positions = loop;
+              secPlaneEnt.show = true;
+              secLineEnt.show = true;
+            }
+          };
+          const syncModel = (m, isBld) => {
+            if (!m || typeof m.clippingPlanes === 'undefined' || (m.isDestroyed && m.isDestroyed())) return;
+            const want = SEC.on && (isBld ? el('cSecBld').checked : el('cSecScaf').checked);
+            if (!want) {
+              if (m._secCol) m._secCol.enabled = false;
+              return;
+            }
+            const { n, d } = planeVec();
+            const ew = el('cSecEdge').checked ? 1.5 : 0.0;
+            if (!m._secCol) {
+              m._secCol = new Cesium.ClippingPlaneCollection({
+                planes: [new Cesium.ClippingPlane(n, d)],
+                enabled: true,
+                edgeWidth: ew,
+                edgeColor: Cesium.Color.fromCssColorString('#ff9f0a')
+              });
+              m.clippingPlanes = m._secCol;
+            } else {
+              const pl = m._secCol.get(0);
+              Cesium.Cartesian3.clone(n, pl.normal);
+              pl.distance = d;
+              m._secCol.edgeWidth = ew;
+              m._secCol.enabled = true;
+            }
+          };
+          const update = () => {
+            syncModel(model, true);
+            prims.forEach(p => syncModel(p, false));
+            eqPrims.forEach(p => syncModel(p, false));
+            sitePrims.forEach(p => syncModel(p, false));
+            updateVisual();
+            const cfg = AX[SEC.axis];
+            el('secPosLbl').textContent = cfg.title;
+            el('secPosV').textContent = cfg.fmt(SEC.pos);
+            el('cSec').checked = SEC.on;
+            el('secBtn').classList.toggle('on', SEC.on);
+            el('secFlip').classList.toggle('on', SEC.flip);
+            if (window._syncRanges) window._syncRanges();
+            vis();
+          };
+          const setAxis = (axis, posOverride) => {
+            SEC.axis = axis;
+            const cfg = AX[axis], sl = el('secPos');
+            sl.min = cfg.min; sl.max = cfg.max; sl.step = cfg.step;
+            SEC.pos = posOverride !== undefined ? posOverride : cfg.def;
+            sl.value = SEC.pos;
+            el('sSecAxis').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.axis === axis));
+            update();
+          };
+          const secLook = (customZ) => {
+            const { n } = planeVec();
+            const M = enuM();
+            let cAL = 1.0, cPP = -5.1, cZ = customZ !== undefined ? customZ : 42;
+            if (SEC.axis === 'AL') cAL = SEC.pos;
+            else if (SEC.axis === 'PP') cPP = SEC.pos;
+            else cZ = SEC.pos;
+            const cE = cAL * AL[0] + cPP * PP[0], cN = cAL * AL[1] + cPP * PP[1];
+            const centerW = Cesium.Matrix4.multiplyByPoint(M, new Cesium.Cartesian3(cE, cN, cZ), new Cesium.Cartesian3());
+            let heading, pitch, range;
+            if (SEC.axis === 'Z') {
+              heading = Cesium.Math.toRadians(31.3);
+              pitch = SEC.flip ? Cesium.Math.toRadians(18) : Cesium.Math.toRadians(-89.5);
+              range = 128;
+            } else {
+              heading = Math.atan2(n.x, n.y);
+              pitch = Cesium.Math.toRadians(-6);
+              range = SEC.axis === 'AL' ? 115 : 145;
+            }
+            viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(centerW, 38), {
+              offset: new Cesium.HeadingPitchRange(heading, pitch, range),
+              duration: 0.9
+            });
+          };
+          SEC.syncModel = syncModel;
+          SEC.update = update;
+          SEC.updateVisual = updateVisual;
+
+          el('cSec').addEventListener('change', e => { SEC.on = e.target.checked; update(); });
+          el('secBtn').addEventListener('click', () => {
+            SEC.on = !SEC.on;
+            if (SEC.on && window._openTab) window._openTab('section');
+            update();
+          });
+          el('sSecAxis').addEventListener('click', e => {
+            const b = e.target.closest('button[data-axis]'); if (!b) return;
+            SEC.on = true;
+            el('secPresets').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+            setAxis(b.dataset.axis);
+          });
+          el('secPos').addEventListener('input', e => {
+            SEC.pos = +e.target.value;
+            if (!SEC.on) SEC.on = true;
+            el('secPresets').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+            update();
+          });
+          el('secFlip').addEventListener('click', () => {
+            SEC.flip = !SEC.flip;
+            if (!SEC.on) SEC.on = true;
+            update();
+          });
+          el('secLook').addEventListener('click', () => {
+            if (!SEC.on) { SEC.on = true; update(); }
+            secLook();
+          });
+          el('secPresets').addEventListener('click', e => {
+            const b = e.target.closest('button[data-preset]'); if (!b) return;
+            const p = PRESETS[b.dataset.preset]; if (!p) return;
+            el('secPresets').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+            SEC.on = true;
+            SEC.flip = p.flip;
+            setAxis(p.axis, p.pos);
+            secLook(p.cZ);
+          });
+          ['cSecBld', 'cSecScaf', 'cSecHideNet', 'cSecPlane', 'cSecEdge'].forEach(id => el(id).addEventListener('change', update));
+          setAxis('AL', -23.1);
+        }
         document.querySelectorAll('[data-v]').forEach(b => { if (V[b.dataset.v]) b.onclick = () => look(...V[b.dataset.v]) });
         // measure
         let on = false, pts = [], ents = []; const box = document.getElementById('meas'), mb = document.getElementById('mb');
@@ -3032,8 +3306,8 @@
         }
         function placeFrame() { const r = frameRect(); Object.assign(frameEl.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }) }
         addEventListener('resize', () => { if (document.body.classList.contains('cam')) placeFrame() });
-        el('camBtn').onclick = () => { document.body.classList.add('cam'); on && mb.onclick(); placeFrame(); st('拖曳畫面調整角度，框內即為成品') };
-        el('camExit').onclick = () => document.body.classList.remove('cam');
+        el('camBtn').onclick = () => { document.body.classList.add('cam'); on && mb.onclick(); SEC.updateVisual(); placeFrame(); st('拖曳畫面調整角度，框內即為成品') };
+        el('camExit').onclick = () => { document.body.classList.remove('cam'); SEC.updateVisual(); };
         el('camAr').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; el('camAr').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); CAM.ar = +b.dataset.a; placeFrame() });
         el('camRes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; el('camRes').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); CAM.res = +b.dataset.r });
         const fovI = el('camFov'); fovI.oninput = () => { viewer.camera.frustum.fov = +fovI.value * Math.PI / 180; el('camFovV').textContent = fovI.value + '°' };
