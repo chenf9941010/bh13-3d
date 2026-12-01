@@ -1532,7 +1532,7 @@
           <details class="acc-det">
             <summary>查看施工圖配置與分段明細</summary>
             <div class="det-body">
-              <div style="margin-bottom:8px">依施工圖 T1-A2（<b>2026/11/16 版</b>）：外架 1F～屋突頂層（A 棟 24F＋R1F～PRF、B 棟 25F＋R1F～PRF）<b>逐層</b>依各層平面圖實際框架位置繪製（1F～3F 落地多排、3F 補內架至結構體（圖面虛線群組＝跨在原有鷹架上、以原有鷹架為支撐，未落於原有立柱處設雙鋼管橫擔）、4F 起貼齊結構外緣，錯層陽台 AT/BT 隔層變化、退縮內補架、延伸架皆依圖；<b>外凸陽台</b>依實線框架繞陽台外側搭設，陽台範圍內之虛線框架為透視他層框架、不計入）；<b>1F～2F 室內鷹架</b>（INOR，11/16 新增）另列圖層可單獨開關；屋突層依各層平面，落地於屋頂版／屋頂平台（依建物模型量測），懸空角設屋突三角架（F085）；<b>轉角依圖面</b>一向框架出頭、另一向對接，轉角空隙鋪補踏板並於外緣設雙層鋼管護欄；4F、16F 三角托架依 11/16 版 TRI 4FL 16FL OUT／IN（承鈦 L200＋延伸 150／190／250 等，A 棟 193、B 棟 188 處/層），上弦位於樓版線下約 30cm（T1-A3），上段鷹架以調整座立於托架上、下段鷹架止於托架下緣兩段不相連；托架牆端依建物模型結構面錨定（與圖面差 ≤0.7m 者延伸接至結構，>0.7m 者以紅色標示待確認）；防墜斜籬 A 棟 4 道（5/10/15/20F）、B 棟 5 道（5/10/15/20/25F），設於最外圍；頂層補設綠色倒梯形先行扶手框；上下設施依圖面內樓梯跨；壁連座設於最內排每層樓版下、約每 3.6m 一支；外爬施工電梯處預留開口；步距約 172.5 cm（逐層等分）。</div>
+              <div style="margin-bottom:8px">依施工圖 T1-A2（<b>2026/11/16 版</b>）：外架 1F～屋突頂層（A 棟 24F＋R1F～PRF、B 棟 25F＋R1F～PRF）<b>逐層</b>依各層平面圖實際框架位置繪製（1F～3F 落地多排、3F 補內架至結構體（圖面虛線群組＝跨在原有鷹架上、以原有鷹架為支撐，未落於原有立柱處設雙鋼管橫擔）、4F 起貼齊結構外緣，錯層陽台 AT/BT 隔層變化、退縮內補架、延伸架皆依圖；<b>外凸陽台</b>依實線框架繞陽台外側搭設，陽台範圍內之虛線框架為透視他層框架、不計入）；<b>1F～2F 室內鷹架</b>（INOR，11/16 新增）另列圖層可單獨開關；屋突層依各層平面，落地於屋頂版／屋頂平台（依建物模型量測），懸空角設屋突三角架（F085）；<b>轉角依圖面</b>一向框架出頭、另一向對接，轉角空隙鋪補踏板並於外緣設雙層鋼管護欄；4F、16F 三角托架依 11/16 版 TRI 4FL 16FL OUT／IN（承鈦 L200＋延伸 150／190／250 等，A 棟 193、B 棟 188 處/層），上弦位於樓版線下約 30cm（T1-A3），上段鷹架以調整座立於托架上、下段鷹架為該段頂層（頂部踏板＋扶手先行框，其上不再鋪踏板）止於托架下方，兩段不相連；托架牆端依建物模型結構面錨定（與圖面差 ≤0.7m 者延伸接至結構，>0.7m 者以紅色標示待確認）；防墜斜籬 A 棟 4 道（5/10/15/20F）、B 棟 5 道（5/10/15/20/25F），設於最外圍；頂層補設綠色倒梯形先行扶手框；上下設施依圖面內樓梯跨；壁連座設於最內排每層樓版下、約每 3.6m 一支；外爬施工電梯處預留開口；步距約 172.5 cm（逐層等分）。</div>
               <div id="segList" style="color:var(--ink-2)"></div>
             </div>
           </details>
@@ -2490,8 +2490,8 @@
               };
               const segH = { g: 0, c4: 0, c16: 0, r: 0 };
               for (let k = 1; k <= kTop; k++) {
-                const below = !inr && (k + 1 === 4 || k + 1 === 16) && k !== kTop;   // 托架樓層下方：下段鷹架止於托架下緣，不與上段相連
-                const z0 = lvl(k), z1 = below ? lvl(k + 1) - 0.45 : k !== kTop ? lvl(k + 1) : kTop >= maxK(T) ? Math.max(TW[T].top, z0 + SC.lift) : lvl(k + 1) + 1.2;
+                const below = !inr && (k + 1 === 4 || k + 1 === 16) && k !== kTop;   // 托架樓層下方：下段鷹架為該段頂層——框架止於托架下約 1.45m，頂部踏板＋扶手先行框（扶手頂約在托架下 0.5m），其上不再設踏板，與上段不相連
+                const z0 = lvl(k), z1 = below ? lvl(k + 1) - 0.45 - 1.0 : k !== kTop ? lvl(k + 1) : kTop >= maxK(T) ? Math.max(TW[T].top, z0 + SC.lift) : lvl(k + 1) + 1.2;
                 const bit = 1 << (k - 1);
                 const list = byT[T].filter(b => b[9] & bit);
                 if (!list.length) continue;
@@ -2568,7 +2568,7 @@
                     }
                   }
                   for (let l = 0; l < nL; l++) {
-                    const z = zb + l * hL, z2 = z + hL, last = l === nL - 1, isLastWork = k === kTop && last;
+                    const z = zb + l * hL, z2 = z + hL, last = l === nL - 1, isLastWork = (k === kTop || below) && last;
                     if (plankOnly) {
                       // 轉角補踏板（圖面 水平踏板 183x40／136x30 等）：鋪於兩向框架交會的轉角空隙
                       if (k > 1 || l > 0) {
@@ -2608,6 +2608,12 @@
                       }
                       Q.planks += isStair ? 1 : 2;
                     }
+                    // 托架下方之下段頂層：最上層工作踏板（其上僅扶手先行框，不再鋪踏板）
+                    if (below && last) {
+                      if (outer || isStair) drawPlankUnit(p0, p1, p3, p2, n, z2, Wd, false, false);
+                      else { const m1 = lerp(lerp(p0, p3, .5), lerp(p1, p2, .5), .02), m2 = lerp(lerp(p0, p3, .5), lerp(p1, p2, .5), .98); pl.box([m1[0], m1[1], z2 + .028], [m2[0], m2[1], z2 + .028], Math.max(.3, Wd - .12), .044, 2, 1) }
+                      Q.planks += 2;
+                    }
                     if (flight) drawStairUnit(p0, p1, p3, p2, z, z2, role === 0);
                     // X 型交叉拉桿（每跨皆計數量；多排內部被遮蔽面省略繪製以減輕手機負擔）
                     Q.braces += 2;
@@ -2621,7 +2627,7 @@
                   // 最外圍：藍色防塵網（外側立柱外 8cm）、斜籬
                   if (outer && !inr) {
                     const e = .08, a = [p3[0] + n[0] * e, p3[1] + n[1] * e, zb], bb = [p2[0] + n[0] * e, p2[1] + n[1] * e, zb];
-                    const c = [p2[0] + n[0] * e, p2[1] + n[1] * e, z1], d = [p3[0] + n[0] * e, p3[1] + n[1] * e, z1];
+                    const zn = below ? z1 + 1.0 : z1, c = [p2[0] + n[0] * e, p2[1] + n[1] * e, zn], d = [p3[0] + n[0] * e, p3[1] + n[1] * e, zn];
                     if (hi) ntTex.quad(a, bb, c, d, Math.max(1, L / 1.829), Math.max(1, (z1 - zb) / 1.725)); else ntFlat.quad(a, bb, c, d);
                     Q.net += L * (z1 - zb); Q.area += L * (z1 - zb);
                     if (hf.has(k)) { hedgeSeg(p3, p2, n, z0); Q.hedge += L }
