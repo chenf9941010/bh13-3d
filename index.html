@@ -1469,6 +1469,7 @@
               <button type="button" id="secLook" class="primary">⌖ 正視剖面</button>
             </div>
           </div>
+          <div id="secStat" class="note-box" style="padding-top:6px;padding-bottom:8px">待命（點擊上方開關或任一預設啟動剖面）</div>
         </div>
 
         <div class="sec-title">危評常用剖面（一鍵定位＋正視）</div>
@@ -1758,7 +1759,14 @@
         await new Promise(r => { let done = false; tileset.initialTilesLoaded.addEventListener(() => { if (!done) { done = true; r() } }); setTimeout(() => { if (!done) { done = true; r() } }, 12000) });
         try { const c = await viewer.scene.sampleHeightMostDetailed([Cesium.Cartographic.fromDegrees(META.probe[0], META.probe[1])]); if (c[0] && isFinite(c[0].height)) baseH = c[0].height } catch (e) { }
         const mm = () => Cesium.Transforms.eastNorthUpToFixedFrame(Cesium.Cartesian3.fromDegrees(lon, lat, baseH + dH));
-        model = await Cesium.Model.fromGltfAsync({ url: 'bh13.glb?v=25', modelMatrix: mm(), upAxis: Cesium.Axis.Y, forwardAxis: Cesium.Axis.X });
+        const mkSecCol = () => new Cesium.ClippingPlaneCollection({
+          planes: [new Cesium.ClippingPlane(new Cesium.Cartesian3(0, 0, -1), 1e6)],
+          enabled: true,
+          edgeWidth: 0.0,
+          edgeColor: Cesium.Color.fromCssColorString('#ff9f0a')
+        });
+        let SEC = { on: false, axis: 'AL', pos: -23.1, flip: false, makeCol: mkSecCol, syncModel: () => { }, update: () => { }, updateVisual: () => { } };
+        model = await Cesium.Model.fromGltfAsync({ url: 'bh13.glb?v=25', modelMatrix: mm(), upAxis: Cesium.Axis.Y, forwardAxis: Cesium.Axis.X, backFaceCulling: false, clippingPlanes: SEC.makeCol() });
         viewer.scene.primitives.add(model);
         try { model.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(1.05, 0.55) } catch (e) { }
         const ground = viewer.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(siteLL().flat()), height: baseH, material: Cesium.Color.fromCssColorString('#8d9196') } });
@@ -2078,12 +2086,11 @@
           return out;
         }
         let buildGen = 0;
-        let SEC = { on: false, axis: 'AL', pos: -23.1, flip: false, syncModel: () => { }, update: () => { }, updateVisual: () => { } };
         function addGlbLayer(parts, key, targetArr, gen) {
           const bytes = buildGlbBytes(parts);
           if (!bytes) return;
           const url = URL.createObjectURL(new Blob([bytes], { type: 'model/gltf-binary' }));
-          Cesium.Model.fromGltfAsync({ url, modelMatrix: enuM(), upAxis: Cesium.Axis.Y, forwardAxis: Cesium.Axis.X }).then(m => {
+          Cesium.Model.fromGltfAsync({ url, modelMatrix: enuM(), upAxis: Cesium.Axis.Y, forwardAxis: Cesium.Axis.X, clippingPlanes: SEC.makeCol() }).then(m => {
             setTimeout(() => URL.revokeObjectURL(url), 5000);
             if (gen !== undefined && gen !== buildGen) { try { m.destroy(); } catch (e) { } return; }
             try { m.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(1.0, 0.35); } catch (e) { }
@@ -2760,7 +2767,7 @@
           cw.box([c[0] + dir[0] * .2 - dir[1] * 1.4, c[1] + dir[1] * .2 + dir[0] * 1.4, slew + 1.3], [c[0] + dir[0] * 1.6 - dir[1] * 1.4, c[1] + dir[1] * 1.6 + dir[0] * 1.4, slew + 1.3], 1.4, 2.0);
           const hz = Math.max(top + 3, 3); hk.box(jt, [jt[0], jt[1], hz], .04, .04); hk.box([jt[0], jt[1], hz + .3], [jt[0], jt[1], hz - .5], .5, .5);
           if (BH.B >= 4) { const tB = SD(55.2, 21.5);[-1, 1].forEach(sg => { const q = [c[0] + U[0] * sg * .9, c[1] + U[1] * sg * .9]; y.box([q[0], q[1], CR.tieZ], [tB[0] + U[0] * sg * 1.5, tB[1] + U[1] * sg * 1.5, CR.tieZ], .2, .2) }) }
-          const P = (g, col, a, key) => { if (!g || !g.i.length) return; const bytes = buildGlbBytes([{ g, css: col, alpha: a, met: 0.4, rough: 0.5 }]); if (!bytes) return; const url = URL.createObjectURL(new Blob([bytes], { type: 'model/gltf-binary' })); Cesium.Model.fromGltfAsync({ url, modelMatrix: enuM(), upAxis: Cesium.Axis.Y, forwardAxis: Cesium.Axis.X }).then(m => { setTimeout(() => URL.revokeObjectURL(url), 5000); if (myEqGen !== eqGen) { try { m.destroy(); } catch (e) { } return; } m._k = key; viewer.scene.primitives.add(m); eqPrims.push(m); SEC.syncModel(m, false); vis(); }); };
+          const P = (g, col, a, key) => { if (!g || !g.i.length) return; const bytes = buildGlbBytes([{ g, css: col, alpha: a, met: 0.4, rough: 0.5 }]); if (!bytes) return; const url = URL.createObjectURL(new Blob([bytes], { type: 'model/gltf-binary' })); Cesium.Model.fromGltfAsync({ url, modelMatrix: enuM(), upAxis: Cesium.Axis.Y, forwardAxis: Cesium.Axis.X, clippingPlanes: SEC.makeCol() }).then(m => { setTimeout(() => URL.revokeObjectURL(url), 5000); if (myEqGen !== eqGen) { try { m.destroy(); } catch (e) { } return; } m._k = key; viewer.scene.primitives.add(m); eqPrims.push(m); SEC.syncModel(m, false); vis(); }); };
           P(y, '#f2c200', 1, 'cr'); P(cw, '#5d6670', 1, 'cr'); P(k, '#222222', 1, 'cr'); P(hk, '#333333', 1, 'cr');
           const t = loadAt(R); lab(W(c[0], c[1], tip + 2.5), `塔吊 JTL120F8・塔尖 GL+${tip.toFixed(1)} m`, '#9a7b00', 'cr');
           lab(W(jt[0], jt[1], hz + 2), `R ${R.toFixed(1)} m・${t.toFixed(2)} t`, '#c8102e', 'cr');
@@ -3010,7 +3017,7 @@
             const bytes = buildGlbBytes(parts);
             if (!bytes) return;
             const url = URL.createObjectURL(new Blob([bytes], { type: 'model/gltf-binary' }));
-            Cesium.Model.fromGltfAsync({ url, modelMatrix: M, upAxis: Cesium.Axis.Y, forwardAxis: Cesium.Axis.X }).then(m => {
+            Cesium.Model.fromGltfAsync({ url, modelMatrix: M, upAxis: Cesium.Axis.Y, forwardAxis: Cesium.Axis.X, clippingPlanes: SEC.makeCol() }).then(m => {
               setTimeout(() => URL.revokeObjectURL(url), 5000);
               if (mySiteGen !== siteGen) { try { m.destroy(); } catch (e) { } return; }
               try { m.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(1.0, 0.35); } catch (e) { }
@@ -3167,36 +3174,29 @@
             }
           };
           const syncModel = (m, isBld) => {
-            if (!m || !(m instanceof Cesium.Model) || (m.isDestroyed && m.isDestroyed())) return;
+            if (!m || !m.clippingPlanes || (m.isDestroyed && m.isDestroyed())) return 0;
+            const col = m.clippingPlanes;
+            const pl = col.get(0);
             const want = SEC.on && (isBld ? el('cSecBld').checked : el('cSecScaf').checked);
-            if (isBld) { try { m.backFaceCulling = !want; } catch (e) { } }
             if (!want) {
-              if (m._secCol) m._secCol.enabled = false;
-              return;
+              pl.normal = new Cesium.Cartesian3(0, 0, -1);
+              pl.distance = 1e6;
+              col.edgeWidth = 0.0;
+              col.enabled = true;
+              return 0;
             }
             const { n, d } = planeVec();
-            const ew = el('cSecEdge').checked ? 1.5 : 0.0;
-            if (!m._secCol) {
-              m._secCol = new Cesium.ClippingPlaneCollection({
-                planes: [new Cesium.ClippingPlane(n, d)],
-                enabled: true,
-                edgeWidth: ew,
-                edgeColor: Cesium.Color.fromCssColorString('#ff9f0a')
-              });
-              m.clippingPlanes = m._secCol;
-            } else {
-              const pl = m._secCol.get(0);
-              pl.normal = Cesium.Cartesian3.clone(n, new Cesium.Cartesian3());
-              pl.distance = d;
-              m._secCol.edgeWidth = ew;
-              m._secCol.enabled = true;
-            }
+            pl.normal = new Cesium.Cartesian3(n.x, n.y, n.z);
+            pl.distance = d;
+            col.edgeWidth = el('cSecEdge').checked ? 1.8 : 0.0;
+            col.enabled = true;
+            return 1;
           };
           const update = () => {
-            syncModel(model, true);
-            prims.forEach(p => syncModel(p, false));
-            eqPrims.forEach(p => syncModel(p, false));
-            sitePrims.forEach(p => syncModel(p, false));
+            let cnt = syncModel(model, true);
+            prims.forEach(p => { cnt += syncModel(p, false); });
+            eqPrims.forEach(p => { cnt += syncModel(p, false); });
+            sitePrims.forEach(p => { cnt += syncModel(p, false); });
             updateVisual();
             const cfg = AX[SEC.axis];
             el('secPosLbl').textContent = cfg.title;
@@ -3204,6 +3204,7 @@
             el('cSec').checked = SEC.on;
             el('secBtn').classList.toggle('on', SEC.on);
             el('secFlip').classList.toggle('on', SEC.flip);
+            el('secStat').textContent = SEC.on ? `剖面作用中：已即時裁切 ${cnt} 組 3D 模型（v2）` : '待命（點擊上方開關或任一預設啟動剖面）';
             if (window._syncRanges) window._syncRanges();
             vis();
           };
