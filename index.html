@@ -3167,8 +3167,9 @@
             }
           };
           const syncModel = (m, isBld) => {
-            if (!m || typeof m.clippingPlanes === 'undefined' || (m.isDestroyed && m.isDestroyed())) return;
+            if (!m || !(m instanceof Cesium.Model) || (m.isDestroyed && m.isDestroyed())) return;
             const want = SEC.on && (isBld ? el('cSecBld').checked : el('cSecScaf').checked);
+            if (isBld) { try { m.backFaceCulling = !want; } catch (e) { } }
             if (!want) {
               if (m._secCol) m._secCol.enabled = false;
               return;
@@ -3185,7 +3186,7 @@
               m.clippingPlanes = m._secCol;
             } else {
               const pl = m._secCol.get(0);
-              Cesium.Cartesian3.clone(n, pl.normal);
+              pl.normal = Cesium.Cartesian3.clone(n, new Cesium.Cartesian3());
               pl.distance = d;
               m._secCol.edgeWidth = ew;
               m._secCol.enabled = true;
