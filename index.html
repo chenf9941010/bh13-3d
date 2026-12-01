@@ -1375,6 +1375,7 @@
         <div class="sec-title">主體與框式施工架</div>
         <div class="card">
           <label class="sw"><span class="sw-t">BH13 建物</span><input type="checkbox" id="cBld" checked><span class="sw-trk"></span></label>
+          <label class="sw"><span class="sw-t">景觀・植栽平台完成面<span class="sw-sub">外架拆除後施作；開啟會蓋住 1F 鷹架腳</span></span><input type="checkbox" id="cLand"><span class="sw-trk"></span></label>
           <label class="sw"><span class="sw-t">鷹架（框式施工架）</span><input type="checkbox" id="cFr" checked><span class="sw-trk"></span></label>
           <label class="sw"><span class="sw-t">先行扶手・上下設施・轉角護欄</span><input type="checkbox" id="cSafe" checked><span class="sw-trk"></span></label>
           <label class="sw"><span class="sw-t">安全網（藍色防塵網）</span><input type="checkbox" id="cNet" checked><span class="sw-trk"></span></label>
@@ -1766,7 +1767,7 @@
           edgeColor: Cesium.Color.fromCssColorString('#ff9f0a')
         });
         let SEC = { on: false, axis: 'AL', pos: -23.1, flip: false, makeCol: mkSecCol, syncModel: () => { }, update: () => { }, updateVisual: () => { } };
-        model = await Cesium.Model.fromGltfAsync({ url: 'bh13.glb?v=25', modelMatrix: mm(), upAxis: Cesium.Axis.Y, forwardAxis: Cesium.Axis.X, backFaceCulling: false, clippingPlanes: SEC.makeCol() });
+        model = await Cesium.Model.fromGltfAsync({ url: 'bh13.glb?v=26', modelMatrix: mm(), upAxis: Cesium.Axis.Y, forwardAxis: Cesium.Axis.X, backFaceCulling: false, clippingPlanes: SEC.makeCol() });
         viewer.scene.primitives.add(model);
         try { model.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(1.05, 0.55) } catch (e) { }
         const ground = viewer.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(siteLL().flat()), height: baseH, material: Cesium.Color.fromCssColorString('#8d9196') } });
@@ -1795,13 +1796,15 @@
         const BH = {}; TS.forEach(T => { BH[T] = maxK(T); const r = el('b' + T); r.max = maxK(T); r.value = BH[T] });
         const bldNodes = [];['A', 'B', 'C'].forEach(T => { for (let k = 1; k <= 40; k++)BN.forEach(n => { let nd = null; try { nd = model.getNode(T + '|' + k + '|' + n) } catch (e) { } if (nd) bldNodes.push({ T, k, nd }) }) });
         const bLbl = T => BH[T] ? fname(T, BH[T]) + (BH[T] >= maxK(T) ? '（全部）' : ' 樓版') : '未施工';
-        function bldVis() { const on = el('cBld').checked, mx = Math.max(BH.A, BH.B); bldNodes.forEach(o => o.nd.show = on && o.k <= (o.T === 'C' ? mx : BH[o.T])); if (SC.eqReady) equip(); TS.forEach(T => el('b' + T + 'v').textContent = bLbl(T)) }
+        // 景觀／植栽平台完成面（+0.1～+1.75m，原含於 A/B/C|2 節點，會埋住 1F 鷹架立柱與底座）→ 獨立節點，預設隱藏
+        const landNodes = ['A', 'B', 'C'].map(T => { try { return model.getNode(T + '|SITE|景觀') } catch (e) { return null } }).filter(Boolean);
+        function bldVis() { const on = el('cBld').checked, mx = Math.max(BH.A, BH.B); bldNodes.forEach(o => o.nd.show = on && o.k <= (o.T === 'C' ? mx : BH[o.T])); landNodes.forEach(nd => nd.show = on && el('cLand').checked && mx >= 2); if (SC.eqReady) equip(); TS.forEach(T => el('b' + T + 'v').textContent = bLbl(T)) }
         const syncScaf = () => { if (!el('cSync').checked) return false; TS.forEach(T => { H[T] = BH[T] >= maxK(T) ? maxK(T) : Math.max(0, BH[T] - 1); el('h' + T).value = H[T] }); if (window._syncRanges) window._syncRanges(); return true };
         TS.forEach(T => el('b' + T).addEventListener('input', e => { BH[T] = +e.target.value; bldVis(); if (syncScaf()) later() }));
         el('bAll').onclick = () => { TS.forEach(T => { BH[T] = maxK(T); el('b' + T).value = BH[T] }); bldVis(); if (syncScaf()) build() };
         el('bNone').onclick = () => { TS.forEach(T => { BH[T] = 0; el('b' + T).value = 0 }); bldVis(); if (syncScaf()) build() };
         el('cSync').onchange = () => { if (syncScaf()) build() };
-        el('cBld').onchange = bldVis; bldVis(); if (window._syncRanges) window._syncRanges();
+        el('cBld').onchange = bldVis; el('cLand').onchange = bldVis; bldVis(); if (window._syncRanges) window._syncRanges();
         function offsetRing(r, d) {
           const n = r.length, o = []; for (let i = 0; i < n; i++) {
             const p0 = r[(i - 1 + n) % n], p1 = r[i], p2 = r[(i + 1) % n];
