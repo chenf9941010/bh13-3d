@@ -2768,7 +2768,6 @@
                 // 4F／16F：三角托架（T1-A2 TRI 4FL 16FL 實尺）＋托架上方承載雙槽鋼
                 // 說明 4：4F／16F 樓底版設三角托架起架（T1-A3 立面：托架上弦約在樓版線下 30cm，上段鷹架以調整座立於托架上，與下段鷹架不相連）
                 const brFloor = !inr && (k === 4 || k === 16), zBr = z0 - 0.30;
-                if (brFloor) gLift = 0;
                 if (brFloor && SCAF.brackets) {
                   // [牆端x,y, 前端x,y, 長度, 棟, 樓層, 狀態]；狀態 0＝圖面牆端已在結構內、1＝與模型結構差 ≤0.7m 已延伸接至結構面、2＝差 >0.7m 圖與模型不符（紅色）
                   const bList = SCAF.brackets.filter(b => b[5] === T && b[6] === k);
@@ -2807,51 +2806,14 @@
                   addPost(a, zb, z1); addPost(c, zb, z1);
                   for (let l = 0; l < nLb; l++) { frameAt(a, c, zb + l * hLb, zb + (l + 1) * hLb, rich); Q.frames++ }
                 }
-                // T1-A2／T1-A3 上下設施（依劉技師施工架圖）：
-                // 同一立面相鄰兩樓梯跨配對：由外側面向結構體看，左跨 role=0（偶數步）、右跨 role=1（奇數步），
-                // 每段皆「往右上」爬（up = fwdRight），內側半寬保留一片踏板當走道；單跨樓梯則每步皆繪製。
-                const stairInfo = new Map();
-                {
-                  const st = [];
-                  for (const b of list) {
-                    const fl = b[10];
-                    if ((fl & 8) || !(fl & 1)) continue;
-                    const p0 = [b[0], b[1]], p1 = [b[2], b[3]], p3 = [b[4], b[5]], p2 = [b[6], b[7]];
-                    const cen = [(p0[0] + p1[0] + p2[0] + p3[0]) / 4, (p0[1] + p1[1] + p2[1] + p3[1]) / 4];
-                    if (useElvCut && inElvCut(T, cen)) continue;
-                    const n = unit(sub(p3, p0)), t = unit(sub(p1, p0));
-                    const rx = -n[1], ry = n[0]; // 由外側面向結構體時的「右方」
-                    const fwdRight = t[0] * rx + t[1] * ry > 0;
-                    st.push({ b, cen, n, proj: cen[0] * rx + cen[1] * ry, fwdRight, paired: false });
-                  }
-                  for (let i = 0; i < st.length; i++) {
-                    if (st[i].paired) continue;
-                    let bestJ = -1, bestD = 2.3;
-                    for (let j = i + 1; j < st.length; j++) {
-                      if (st[j].paired) continue;
-                      if (st[i].n[0] * st[j].n[0] + st[i].n[1] * st[j].n[1] < 0.95) continue;
-                      const dx = st[j].cen[0] - st[i].cen[0], dy = st[j].cen[1] - st[i].cen[1];
-                      if (Math.abs(dx * st[i].n[0] + dy * st[i].n[1]) > 0.35) continue;
-                      const d = Math.hypot(dx, dy);
-                      if (d > 1.0 && d < bestD) { bestD = d; bestJ = j; }
-                    }
-                    if (bestJ >= 0) {
-                      st[i].paired = st[bestJ].paired = true;
-                      const iIsLeft = st[i].proj <= st[bestJ].proj;
-                      stairInfo.set(st[i].b, { role: iIsLeft ? 0 : 1, up: st[i].fwdRight });
-                      stairInfo.set(st[bestJ].b, { role: iIsLeft ? 1 : 0, up: st[bestJ].fwdRight });
-                    } else {
-                      stairInfo.set(st[i].b, { role: -1, up: st[i].fwdRight });
-                    }
-                  }
-                }
                 for (const b of list) {
                   const p0 = [b[0], b[1]], p1 = [b[2], b[3]], p3 = [b[4], b[5]], p2 = [b[6], b[7]], fl = b[10];
                   const cen = [(p0[0] + p1[0] + p2[0] + p3[0]) / 4, (p0[1] + p1[1] + p2[1] + p3[1]) / 4];
                   if (useElvCut && inElvCut(T, cen)) continue;
                   const n = unit(sub(p3, p0)), Wd = Math.hypot(p3[0] - p0[0], p3[1] - p0[1]), L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
                   const plankOnly = !!(fl & 8), outer = !!(fl & 2), inner = !!(fl & 4), isStair = !!(fl & 1);
-                  const stI = isStair ? stairInfo.get(b) : null;
+                  // 上下設施：相鄰兩樓梯跨依沿線位置交替（左跨偶數步、右跨奇數步）
+                  const t = unit(sub(p1, p0)), role = Math.abs(Math.round((cen[0] * t[0] + cen[1] * t[1]) / 1.829)) % 2;
                   const zb = seatOf(b), [nL, hL] = liftsOf(zb), seated = b.length > 11;
                   // 屋突層不連續跨：懸空角由有支承側（結構牆／屋頂版）向外懸挑屋突三角架（F085），支承角設底座
                   if (seated && !plankOnly) {
@@ -2902,7 +2864,7 @@
                       }
                     }
                     // 工作踏板／上下設施樓梯
-                    const flight = !!stI && (stI.role < 0 || (gLift + l) % 2 === stI.role);
+                    const flight = isStair && ((gLift + l) % 2 === role);
                     if (k > 1 || l > 0 || seated) {
                       if (outer || isStair) drawPlankUnit(p0, p1, p3, p2, n, z, Wd, false, isStair);
                       else { // 內排跨：單片滿寬踏板（輕量）；最內排另掛內側防墜網
@@ -2917,7 +2879,7 @@
                       else { const m1 = lerp(lerp(p0, p3, .5), lerp(p1, p2, .5), .02), m2 = lerp(lerp(p0, p3, .5), lerp(p1, p2, .5), .98); pl.box([m1[0], m1[1], z2 + .028], [m2[0], m2[1], z2 + .028], Math.max(.3, Wd - .12), .044, 2, 1) }
                       Q.planks += 2;
                     }
-                    if (flight) drawStairUnit(p0, p1, p3, p2, z, z2, stI.up);
+                    if (flight) drawStairUnit(p0, p1, p3, p2, z, z2, role === 0);
                     // X 型交叉拉桿（每跨皆計數量；多排內部被遮蔽面省略繪製以減輕手機負擔）
                     Q.braces += 2;
                     if (outer) drawXBrace(p3, p2, n, z, z2, 1);
