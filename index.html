@@ -821,6 +821,107 @@
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.30), 0 0 0 0.5px rgba(0, 0, 0, 0.10);
     }
 
+    /* Slider Left/Right Precision Nudge Controls */
+    .slider-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .slider-ctrl input[type="range"] {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .nudge-btn {
+      width: 30px;
+      height: 30px;
+      min-height: 30px;
+      padding: 0;
+      margin: 0;
+      border-radius: 9px;
+      flex-shrink: 0;
+      display: inline-grid;
+      place-items: center;
+      background: var(--ctrl-bg);
+      color: var(--ink);
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+    }
+
+    .nudge-btn:hover {
+      background: var(--ctrl-hover);
+    }
+
+    .nudge-btn:active,
+    .nudge-btn.is-active {
+      background: var(--acc);
+      color: var(--acc-ink);
+      transform: scale(0.93);
+    }
+
+    .nudge-btn:disabled {
+      opacity: 0.34;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .nudge-btn:disabled:hover {
+      background: var(--ctrl-bg);
+    }
+
+    .nudge-btn svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+    }
+
+    .sec-step-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 9px;
+    }
+
+    .sec-step-lbl {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      color: var(--mute);
+      white-space: nowrap;
+    }
+
+    .kbd-chip {
+      display: inline-grid;
+      place-items: center;
+      min-width: 18px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 5px;
+      background: var(--ctrl-bg);
+      color: var(--ink-2);
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1;
+      font-family: inherit;
+    }
+
+    #sSecStep button {
+      min-height: 24px;
+      padding: 2px 9px;
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
     /* Hero Cost Summary Card */
     .sum-card {
       background: linear-gradient(135deg, var(--acc-soft), var(--card));
@@ -1299,6 +1400,17 @@
         display: none;
       }
 
+      .nudge-btn {
+        width: 34px;
+        height: 34px;
+        min-height: 34px;
+        border-radius: 10px;
+      }
+
+      .kbd-chip {
+        display: none;
+      }
+
       #panel.closed #tg svg {
         transform: rotate(180deg);
       }
@@ -1478,7 +1590,15 @@
           </div>
           <div class="slider-block">
             <div class="slider-head"><span id="secPosLbl">剖切位置</span><b id="secPosV" class="val-pill">-23.1 m</b></div>
-            <input type="range" id="secPos" min="-42" max="44" step="0.2" value="-23.1">
+            <input type="range" id="secPos" min="-42" max="44" step="0.2" value="-23.1" data-nudge-step="0.2">
+            <div class="sec-step-row">
+              <span class="sec-step-lbl">微調步距 <kbd class="kbd-chip">←</kbd><kbd class="kbd-chip">→</kbd></span>
+              <div class="seg" id="sSecStep">
+                <button type="button" data-step="0.2" class="on">0.2m</button>
+                <button type="button" data-step="1">1m</button>
+                <button type="button" data-step="3">3m</button>
+              </div>
+            </div>
           </div>
           <div class="row-item">
             <div class="btn-row" style="width:100%">
@@ -1706,10 +1826,155 @@
         const min = parseFloat(el.min || 0), max = parseFloat(el.max || 100), val = parseFloat(el.value || 0);
         const pct = max > min ? Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)) : 0;
         el.style.setProperty('--pct', pct.toFixed(2) + '%');
+        const wrap = el.closest('.slider-ctrl');
+        if (wrap && el.max !== '') {
+          const prev = wrap.querySelector('.nudge-btn[data-dir="-1"]');
+          const next = wrap.querySelector('.nudge-btn[data-dir="1"]');
+          if (prev) prev.disabled = val <= min + 1e-9;
+          if (next) next.disabled = val >= max - 1e-9;
+        }
       };
+
+      // Precision Left/Right Nudge Buttons + Press-and-Hold + Keyboard Arrow Control
+      let lastActiveSlider = null;
+      const flashBtn = (sl, dir) => {
+        const wrap = sl && sl.closest('.slider-ctrl');
+        const btn = wrap && wrap.querySelector(`.nudge-btn[data-dir="${dir}"]`);
+        if (!btn || btn.disabled) return;
+        btn.classList.add('is-active');
+        clearTimeout(btn._ft);
+        btn._ft = setTimeout(() => btn.classList.remove('is-active'), 130);
+      };
+      const nudgeSlider = (sl, dir, mult = 1) => {
+        if (!sl) return false;
+        const min = parseFloat(sl.min || 0);
+        const max = parseFloat(sl.max !== '' ? sl.max : 100);
+        const val = parseFloat(sl.value || 0);
+        const rawStep = parseFloat(sl.dataset.nudgeStep || sl.step || 1);
+        const baseStep = isFinite(rawStep) && rawStep > 0 ? rawStep : 1;
+        const dec = Math.min(4, Math.max(
+          (String(baseStep).split('.')[1] || '').length,
+          (String(sl.step || '').split('.')[1] || '').length,
+          (String(min).split('.')[1] || '').length
+        ));
+        const next = Math.max(min, Math.min(max, +(val + dir * baseStep * mult).toFixed(dec)));
+        lastActiveSlider = sl;
+        if (Math.abs(next - val) < 1e-9) {
+          paintRange(sl);
+          return false;
+        }
+        sl.value = String(next);
+        paintRange(sl);
+        sl.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      };
+
+      const makeNudgeBtn = (sl, dir) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'nudge-btn';
+        btn.dataset.dir = String(dir);
+        btn.setAttribute('aria-label', dir < 0 ? '向左微調' : '向右微調');
+        btn.title = dir < 0 ? '向左微調（長按可連續移動）' : '向右微調（長按可連續移動）';
+        btn.innerHTML = dir < 0
+          ? '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>'
+          : '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
+
+        let holdDelay = null, holdTimer = null;
+        const stopHold = () => {
+          clearTimeout(holdDelay); holdDelay = null;
+          clearInterval(holdTimer); holdTimer = null;
+          btn.classList.remove('is-active');
+          window.removeEventListener('pointerup', stopHold);
+          window.removeEventListener('pointercancel', stopHold);
+          window.removeEventListener('blur', stopHold);
+        };
+        btn.addEventListener('pointerdown', (e) => {
+          if (btn.disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
+          e.preventDefault();
+          stopHold();
+          btn.classList.add('is-active');
+          if (!nudgeSlider(sl, dir, 1)) { stopHold(); return; }
+          const intervalMs = sl.id === 'secPos' ? 65 : 110;
+          holdDelay = setTimeout(() => {
+            holdTimer = setInterval(() => {
+              if (!nudgeSlider(sl, dir, 1)) stopHold();
+            }, intervalMs);
+          }, 360);
+          window.addEventListener('pointerup', stopHold);
+          window.addEventListener('pointercancel', stopHold);
+          window.addEventListener('blur', stopHold);
+        });
+        btn.addEventListener('pointerleave', (e) => {
+          if (e.pointerType === 'mouse') stopHold();
+        });
+        btn.addEventListener('contextmenu', (e) => e.preventDefault());
+        btn.addEventListener('click', (e) => {
+          if (e.detail === 0 && !btn.disabled) {
+            nudgeSlider(sl, dir, 1);
+            flashBtn(sl, dir);
+          }
+        });
+        return btn;
+      };
+
+      document.querySelectorAll('.slider-block input[type="range"]').forEach((sl) => {
+        if (sl.closest('.slider-ctrl')) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'slider-ctrl';
+        sl.parentNode.insertBefore(wrap, sl);
+        wrap.appendChild(makeNudgeBtn(sl, -1));
+        wrap.appendChild(sl);
+        wrap.appendChild(makeNudgeBtn(sl, 1));
+      });
+
+      const secStepBar = document.getElementById('sSecStep');
+      const secPosEl = document.getElementById('secPos');
+      if (secStepBar && secPosEl) {
+        secStepBar.addEventListener('click', (e) => {
+          const b = e.target.closest('button[data-step]');
+          if (!b) return;
+          secStepBar.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+          secPosEl.dataset.nudgeStep = b.dataset.step;
+        });
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        if (e.ctrlKey || e.metaKey || e.altKey || document.body.classList.contains('cam')) return;
+        const ae = document.activeElement;
+        if (ae) {
+          const tag = ae.tagName;
+          if (tag === 'TEXTAREA' || tag === 'SELECT' || ae.isContentEditable) return;
+          if (tag === 'INPUT' && ae.type !== 'range' && ae.type !== 'checkbox' && ae.type !== 'button') return;
+        }
+        let target = null;
+        if (ae && ae.tagName === 'INPUT' && ae.type === 'range') {
+          target = ae;
+        } else if (ae && ae.closest && ae.closest('.slider-ctrl')) {
+          target = ae.closest('.slider-ctrl').querySelector('input[type="range"]');
+        } else {
+          const secPane = panel.querySelector('.pane[data-pane="section"]');
+          const cSec = document.getElementById('cSec');
+          if (secPane && secPane.classList.contains('on')) {
+            target = secPosEl;
+          } else if (lastActiveSlider && lastActiveSlider.closest('.pane.on')) {
+            target = lastActiveSlider;
+          } else if (cSec && cSec.checked) {
+            target = secPosEl;
+          }
+        }
+        if (!target) return;
+        e.preventDefault();
+        const dir = e.key === 'ArrowLeft' ? -1 : 1;
+        const mult = e.shiftKey ? 5 : 1;
+        nudgeSlider(target, dir, mult);
+        flashBtn(target, dir);
+      });
+
       const syncAllRanges = () => document.querySelectorAll('input[type="range"]').forEach(paintRange);
       window._syncRanges = syncAllRanges;
-      document.addEventListener('input', (e) => { if (e.target && e.target.type === 'range') paintRange(e.target); }, true);
+      document.addEventListener('input', (e) => { if (e.target && e.target.type === 'range') { lastActiveSlider = e.target; paintRange(e.target); } }, true);
       document.addEventListener('change', (e) => { if (e.target && e.target.type === 'range') paintRange(e.target); }, true);
       document.addEventListener('click', () => requestAnimationFrame(syncAllRanges), true);
       window.addEventListener('load', () => { syncAllRanges(); setTimeout(syncAllRanges, 1200); setTimeout(syncAllRanges, 3500); });
