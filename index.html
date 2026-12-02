@@ -2618,9 +2618,9 @@
           };
           // 繪製 T1-A3 實尺「8 階衝孔鋼樓梯上下設施」（對照 D1-01(A7)：翠綠雙斜弦管＋雙斜扶手＋中段立柱＋8 階水平衝孔踏階）
           const drawStairUnit = (i1, i2, o1, o2, z, z2, up) => {
-            // 樓梯置中滿寬（樓梯跨與上方出口留淨空開口、不鋪踏板，避免踏板阻擋人員上下）
-            const sA1 = lerp(i1, o1, 0.16), sA2 = lerp(i2, o2, 0.16);
-            const sB1 = lerp(i1, o1, 0.84), sB2 = lerp(i2, o2, 0.84);
+            // 樓梯佔外側半寬（平面圖：內側半寬為走道踏板）
+            const sA1 = lerp(i1, o1, 0.52), sA2 = lerp(i2, o2, 0.52);
+            const sB1 = lerp(i1, o1, 0.94), sB2 = lerp(i2, o2, 0.94);
             const pA0 = up ? [sA1[0], sA1[1], z + .04] : [sA2[0], sA2[1], z + .04];
             const pA1 = up ? [sA2[0], sA2[1], z2 + .04] : [sA1[0], sA1[1], z2 + .04];
             const pB0 = up ? [sB1[0], sB1[1], z + .04] : [sB2[0], sB2[1], z + .04];
@@ -2807,20 +2807,9 @@
                   addPost(a, zb, z1); addPost(c, zb, z1);
                   for (let l = 0; l < nLb; l++) { frameAt(a, c, zb + l * hLb, zb + (l + 1) * hLb, rich); Q.frames++ }
                 }
-                // 上下設備（施工梯）雙跨連續折返＋淨空開口配置（樓梯跨與出口正上方不鋪踏板，避免擋路撞頭）：
-                // 4 步循環（m = liftIdx % 4）：0=左跨往右上(/)、1=右跨往右上(/)、2=右跨往左上(\)、3=左跨往左上(\)
-                // 每層（2步）由左跨→右跨直上到右側休息平台轉身，再由右跨→左跨回左側休息平台；單跨樓梯採每步之字折返。
-                const hasStairFlight = (info, idx) => {
-                  if (!info || idx < 0) return false;
-                  if (info.role < 0) return true;
-                  const m = ((idx % 4) + 4) % 4;
-                  return info.role === 0 ? (m === 0 || m === 3) : (m === 1 || m === 2);
-                };
-                const stairFlightUp = (info, idx) => {
-                  if (info.role < 0) return (idx % 2 === 0) ? info.up : !info.up;
-                  const m = ((idx % 4) + 4) % 4;
-                  return (m === 0 || m === 1) ? info.up : !info.up;
-                };
+                // T1-A2／T1-A3 上下設施（依劉技師施工架圖）：
+                // 同一立面相鄰兩樓梯跨配對：由外側面向結構體看，左跨 role=0（偶數步）、右跨 role=1（奇數步），
+                // 每段皆「往右上」爬（up = fwdRight），內側半寬保留一片踏板當走道；單跨樓梯則每步皆繪製。
                 const stairInfo = new Map();
                 {
                   const st = [];
@@ -2912,25 +2901,23 @@
                         if (inner) drawAdvanceGuardrail(p0, p1, p3, p2, [-n[0], -n[1]], z2, false, false);
                       }
                     }
-                    // 工作踏板／上下設施樓梯（樓梯爬升跨與樓梯正上方出口皆留淨空開口、不鋪踏板）
-                    const liftIdx = gLift + l;
-                    const flight = hasStairFlight(stI, liftIdx);
-                    const stairOpen = !!stI && (flight || (liftIdx > 0 && hasStairFlight(stI, liftIdx - 1)));
-                    if ((k > 1 || l > 0 || seated) && !stairOpen) {
-                      if (outer || isStair) drawPlankUnit(p0, p1, p3, p2, n, z, Wd, false, false);
+                    // 工作踏板／上下設施樓梯
+                    const flight = !!stI && (stI.role < 0 || (gLift + l) % 2 === stI.role);
+                    if (k > 1 || l > 0 || seated) {
+                      if (outer || isStair) drawPlankUnit(p0, p1, p3, p2, n, z, Wd, false, isStair);
                       else { // 內排跨：單片滿寬踏板（輕量）；最內排另掛內側防墜網
                         const m1 = lerp(lerp(p0, p3, .5), lerp(p1, p2, .5), .02), m2 = lerp(lerp(p0, p3, .5), lerp(p1, p2, .5), .98);
                         pl.box([m1[0], m1[1], z + .028], [m2[0], m2[1], z + .028], Math.max(.3, Wd - .12), .044, 2, 1);
                       }
-                      Q.planks += 2;
+                      Q.planks += isStair ? 1 : 2;
                     }
-                    // 托架下方之下段頂層：最上層工作踏板（樓梯出口處留開口不封死）
-                    if (below && last && !flight) {
+                    // 托架下方之下段頂層：最上層工作踏板（其上僅扶手先行框，不再鋪踏板）
+                    if (below && last) {
                       if (outer || isStair) drawPlankUnit(p0, p1, p3, p2, n, z2, Wd, false, false);
                       else { const m1 = lerp(lerp(p0, p3, .5), lerp(p1, p2, .5), .02), m2 = lerp(lerp(p0, p3, .5), lerp(p1, p2, .5), .98); pl.box([m1[0], m1[1], z2 + .028], [m2[0], m2[1], z2 + .028], Math.max(.3, Wd - .12), .044, 2, 1) }
                       Q.planks += 2;
                     }
-                    if (flight) drawStairUnit(p0, p1, p3, p2, z, z2, stairFlightUp(stI, liftIdx));
+                    if (flight) drawStairUnit(p0, p1, p3, p2, z, z2, stI.up);
                     // X 型交叉拉桿（每跨皆計數量；多排內部被遮蔽面省略繪製以減輕手機負擔）
                     Q.braces += 2;
                     if (outer) drawXBrace(p3, p2, n, z, z2, 1);
@@ -3145,11 +3132,8 @@
                   const i1 = pairs[k][0], i2 = pairs[k2][0], o1 = pairs[k][1], o2 = pairs[k2][1], n = sd[pairs[k][2]].n;
                   const nAbs = Math.round((z - zBase) / SC.lift);
                   const stB = stairBay.get(k);
-                  const m4 = ((nAbs % 4) + 4) % 4, m4p = (((nAbs - 1) % 4) + 4) % 4;
-                  const isStairFlight = !!stB && (stB.role === 0 ? (m4 === 0 || m4 === 3) : (m4 === 1 || m4 === 2));
-                  const prevStairFlight = !!stB && nAbs > 0 && (stB.role === 0 ? (m4p === 0 || m4p === 3) : (m4p === 1 || m4p === 2));
-                  const stairOpen = isStairFlight || prevStairFlight;
-                  const stairUp = stB ? ((m4 === 0 || m4 === 1) ? stB.up : !stB.up) : true;
+                  const isStairFlight = !!stB && (nAbs % 2 === stB.role);
+                  const stairUp = stB ? stB.up : true;
                   // 內外水平繫桿
                   pipe(fr, [i1[0], i1[1], z], [i2[0], i2[1], z], .016);
                   pipe(fr, [o1[0], o1[1], z], [o2[0], o2[1], z], .016);
@@ -3166,8 +3150,8 @@
                       drawAdvanceGuardrail(i1, i2, o1, o2, [-n[0], -n[1]], z2, false, false);
                     }
                   }
-                  // 工作踏板／上下設施樓梯（樓梯爬升跨與樓梯正上方出口皆留淨空開口、不鋪踏板）
-                  if (l > 0 && !stairOpen) drawPlankUnit(i1, i2, o1, o2, n, z, Wd, isMain, false);
+                  // 工作踏板／上下設施樓梯（樓梯爬升跨改繪 8 階翠綠衝孔鋼樓梯，休息平台跨保留踏板）
+                  if (l > 0) drawPlankUnit(i1, i2, o1, o2, n, z, Wd, isMain, !!stB);
                   if (isStairFlight) drawStairUnit(i1, i2, o1, o2, z, z2, stairUp);
                   // 轉角專用鋼管護欄（說明 3：於折角頂點補立內外封閉雙層鋼管護欄）
                   if (l > 0 && cornerSet.has(k)) {
