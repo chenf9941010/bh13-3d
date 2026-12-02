@@ -1,0 +1,8 @@
+[
+  {
+    "id": 1,
+    "title": "拆檔上線後確認畫面正常",
+    "detail": "GitHub Pages 開啟後確認：樣式正常、模型與外架/托架/上下設備/塔吊/圍籬顯示、剖面與截圖功能可用、DevTools Console 無 404 或 META/SCAF 未定義錯誤",
+    "passes": false
+  }
+]
